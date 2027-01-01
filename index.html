@@ -27,7 +27,7 @@
     -webkit-font-smoothing:antialiased;
     user-select:none;
     -webkit-tap-highlight-color:transparent;
-    touch-action: none;   /* we handle pinch ourselves */
+    touch-action: none;
   }
 
   #app{ position:fixed; inset:0; background:#000; }
@@ -234,7 +234,6 @@
     cursor:pointer;
   }
 
-  /* zoom row */
   .zoom-row{
     display:flex; align-items:center; gap:6px;
     margin-top:5px;
@@ -476,7 +475,7 @@
         <div class="kv"><span>RES</span><b id="vRes">—</b></div>
         <div class="kv"><span>FACES</span><b id="vFaces">0</b></div>
         <div class="kv"><span>AVG CONF</span><b id="vConf">0%</b></div>
-        <div class="kv"><span>ROT</span><b id="vRot">0°</b></div>
+        <div class="kv"><span>CAM</span><b id="vCam">BACK</b></div>
       </div>
 
       <div class="panel right">
@@ -504,8 +503,8 @@
       <button data-act="stop" id="btnStop" class="danger" disabled>■ Stop</button>
       <button data-act="photo" class="photo" id="btnPhoto" disabled>◉ Photo</button>
       <button data-act="boxes" class="active">▦ Boxes</button>
-      <button data-act="mirror" class="active">⇄ Mirror</button>
-      <button data-act="rotate">↻ Rotate</button>
+      <button data-act="mirror">⇄ Mirror</button>
+      <button data-act="switch" id="btnSwitch" disabled>↔ CAM</button>
       <button data-act="sound" class="active">♪ Sound</button>
       <button data-act="fullscreen">⛶ Fullscreen</button>
       <button data-act="reset">↺ Reset</button>
@@ -517,7 +516,7 @@
   <div id="boot">
     <div class="boot-box">
       <div class="boot-logo">SPECTRE</div>
-      <div class="boot-sub">FACIAL RECONNAISSANCE // v5.2</div>
+      <div class="boot-sub">FACIAL RECONNAISSANCE // v5.3</div>
 
       <div class="boot-lines">
         <div>▸ OPTICAL SENSOR <span class="ok" id="bootCam">STANDBY</span></div>
@@ -529,7 +528,7 @@
 
       <button id="startBtn">▶ Start Camera</button>
       <p class="hint">
-        Camera access required · All processing stays on your device<br>
+        Rear camera by default · Switch anytime with the CAM button<br>
         Requires HTTPS or localhost · No data is uploaded or stored
       </p>
 
@@ -567,8 +566,10 @@
   const btnStart    = $('btnStart');
   const btnStop     = $('btnStop');
   const btnPhoto    = $('btnPhoto');
+  const btnSwitch   = $('btnSwitch');
   const zoomSlider  = $('zoomSlider');
   const threshSlider = $('thresholdSlider');
+  const mirrorBtn   = document.querySelector('[data-act="mirror"]');
 
   /* =========================================================
      MODEL RESOURCES
@@ -579,9 +580,6 @@
 
   /* =========================================================
      LOW-POWER DETECTION
-     =========================================================
-     Heuristic: mobile UA, narrow viewport, reduced-motion, or
-     very few CPU cores all trigger reduced work per frame.
      ========================================================= */
   const isMobileUA = /Mobi|Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
   const isNarrow   = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
@@ -605,15 +603,13 @@
   let modelLoaded = false;
   let modelError = null;
 
-  let mirrorOn = true;
+  // Which camera we are currently using: 'environment' (back) or 'user' (front)
+  let currentFacing = 'environment';
+
+  let mirrorOn = false;         // back camera default = no mirror
   let boxesOn = true;
   let soundOn = true;
   let currentThreshold = 0.5;
-
-  // Rotation cycles 0 → 90 → 180 → 270
-  const ROTATIONS = [0, 90, 180, 270];
-  let rotIndex = 0;
-  let rotAngle = 0;
 
   // Zoom state
   let zoomLevel = 1.0;
@@ -641,6 +637,7 @@
   let events = [];
 
   let photoBusy = false;
+  let switchingCamera = false;
 
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -733,7 +730,12 @@
       tone(1319, 0.06, 0.032, 'sine', 0.07);
       tone(1568, 0.14, 0.032, 'sine', 0.14);
     },
-    rotate() { sweep(500, 1400, 0.20, 0.025, 'sine'); },
+    cameraSwitch() {
+      // short mechanical "flip" sound
+      tone(1400, 0.030, 0.026, 'square', 0.000);
+      tone(1800, 0.025, 0.024, 'square', 0.040);
+      tone(900,  0.060, 0.020, 'sine',   0.075);
+    },
     toggleOn()  { tone(880, 0.05, 0.020, 'sine'); },
     toggleOff() { tone(660, 0.05, 0.020, 'sine'); },
     click() { tone(1400, 0.025, 0.015, 'square'); },
@@ -746,7 +748,6 @@
       tone(165, 0.20, 0.028, 'square', 0.15);
     },
     shutter() {
-      // mechanical camera shutter: quick high ticks + soft body
       tone(2400, 0.015, 0.030, 'square', 0.000);
       tone(1800, 0.020, 0.028, 'square', 0.018);
       tone(2900, 0.015, 0.026, 'square', 0.045);
@@ -770,23 +771,17 @@
      COORDINATE MAPPING
      =========================================================
      Video native pixels → on-screen canvas pixels.
-     Applies: object-fit cover, digital zoom, rotation, mirror
-     — exactly the same chain as the CSS transform on #video.
+     Applies: object-fit cover, digital zoom, mirror — same chain
+     as the CSS transform on #video.
      ========================================================= */
-  function getRotScale() {
-    if (W <= 0 || H <= 0) return 1;
-    return (rotAngle % 180 === 90) ? Math.max(W / H, H / W) : 1;
-  }
-
   function getDigitalZoom() {
     return usingNativeZoom ? 1 : zoomLevel;
   }
 
   function applyVideoTransform() {
-    const S = getRotScale() * getDigitalZoom();
+    const S = getDigitalZoom();
     const m = mirrorOn ? -1 : 1;
-    video.style.transform =
-      'scaleX(' + m + ') rotate(' + rotAngle + 'deg) scale(' + S + ')';
+    video.style.transform = 'scaleX(' + m + ') scale(' + S + ')';
   }
 
   function videoToCanvas(vx, vy) {
@@ -806,16 +801,11 @@
     let u = rx - cx;
     let v = ry - cy;
 
-    const S = getRotScale() * getDigitalZoom();
+    const S = getDigitalZoom();
     u *= S; v *= S;
 
-    const th = rotAngle * Math.PI / 180;
-    const cosT = Math.cos(th), sinT = Math.sin(th);
-    const ru = u * cosT - v * sinT;
-    const rv = u * sinT + v * cosT;
-
     const m = mirrorOn ? -1 : 1;
-    return { x: cx + m * ru, y: cy + rv };
+    return { x: cx + m * u, y: cy + v };
   }
 
   /* =========================================================
@@ -823,7 +813,6 @@
      ========================================================= */
   function resize() {
     const r = stage.getBoundingClientRect();
-    // Cap DPR lower on low-power devices
     DPR = Math.min(window.devicePixelRatio || 1, LOW_POWER ? 1 : 2);
     W = Math.max(1, r.width);
     H = Math.max(1, r.height);
@@ -837,7 +826,6 @@
     applyVideoTransform();
   }
 
-  // Debounced resize (cheap on mobile)
   let resizeTimer = null;
   function scheduleResize() {
     clearTimeout(resizeTimer);
@@ -882,6 +870,19 @@
 
   function setModelStatus(text) {
     modelStatus.textContent = 'MODEL: ' + text;
+  }
+
+  /* =========================================================
+     MIRROR / FACING HELPERS
+     ========================================================= */
+  function applyMirrorForFacing(facing) {
+    // Front camera → mirror ON (selfie convention). Back → mirror OFF.
+    mirrorOn = (facing === 'user');
+    mirrorBtn.classList.toggle('active', mirrorOn);
+  }
+
+  function updateCameraHUD() {
+    $('vCam').textContent = currentFacing === 'user' ? 'FRONT' : 'BACK';
   }
 
   /* =========================================================
@@ -944,17 +945,13 @@
 
   /* =========================================================
      ZOOM SETUP
-     =========================================================
-     Try native camera zoom first (track.getCapabilities().zoom).
-     Some phones expose optical/sensor zoom through this API.
-     If unavailable, fall back to digital (CSS) zoom.
      ========================================================= */
   async function setupZoom() {
     if (!stream) return;
 
-    const tracks = stream.getVideoTracks();
-    if (!tracks.length) return;
-    videoTrack = tracks[0];
+    const vTracks = stream.getVideoTracks();
+    if (!vTracks.length) return;
+    videoTrack = vTracks[0];
 
     let caps = null;
     try {
@@ -968,7 +965,6 @@
       zoomStep = 0.1;
       zoomLevel = zoomMin;
 
-      // Apply initial native zoom
       try {
         await videoTrack.applyConstraints({ advanced: [{ zoom: zoomLevel }] });
       } catch (e) { /* ignore */ }
@@ -983,7 +979,6 @@
       console.log('[SPECTRE] Using digital zoom');
     }
 
-    // Sync slider bounds
     zoomSlider.min  = zoomMin;
     zoomSlider.max  = zoomMax;
     zoomSlider.step = zoomStep;
@@ -1004,7 +999,6 @@
       try {
         videoTrack.applyConstraints({ advanced: [{ zoom: zoomLevel }] });
       } catch (e) {
-        // Fallback to digital if native call fails
         usingNativeZoom = false;
         applyVideoTransform();
       }
@@ -1014,7 +1008,6 @@
 
     updateZoomUI();
 
-    // Small sound on each step
     if (Math.abs(zoomLevel - prev) > 0.05) sfx.zoomStep();
   }
 
@@ -1029,7 +1022,42 @@
   }
 
   /* =========================================================
-     CAMERA
+     CAMERA — OPEN STREAM BY FACING MODE
+     =========================================================
+     Tries exact facingMode first (reliable on phones), falls back
+     to ideal (works on desktop / single-camera laptops).
+     ========================================================= */
+  async function openCameraByFacing(facing, idealWidth, idealHeight) {
+    let s;
+    try {
+      s = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { exact: facing },
+          width:  { ideal: idealWidth },
+          height: { ideal: idealHeight }
+        },
+        audio: false
+      });
+      return { stream: s, facing: facing };
+    } catch (exactErr) {
+      try {
+        s = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: facing,
+            width:  { ideal: idealWidth },
+            height: { ideal: idealHeight }
+          },
+          audio: false
+        });
+        return { stream: s, facing: facing };
+      } catch (idealErr) {
+        throw idealErr;
+      }
+    }
+  }
+
+  /* =========================================================
+     START CAMERA (initial, defaults to BACK)
      ========================================================= */
   async function startCamera() {
     if (stream) return;
@@ -1041,39 +1069,44 @@
       throw new Error('getUserMedia is unavailable. Serve this page over HTTPS or localhost.');
     }
 
-    // Lower resolution on low-power devices
     const idealWidth  = LOW_POWER ? 640 : 1280;
     const idealHeight = LOW_POWER ? 480 : 720;
 
-    let s;
+    let result = null;
+
+    // 1) Try the rear camera first (main use case on phones)
     try {
-      s = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: { ideal: 'user' },
-          width:  { ideal: idealWidth },
-          height: { ideal: idealHeight }
-        },
-        audio: false
-      });
+      result = await openCameraByFacing('environment', idealWidth, idealHeight);
     } catch (err) {
+      // 2) Fall back to the front camera
       try {
-        s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        result = await openCameraByFacing('user', idealWidth, idealHeight);
       } catch (err2) {
-        const name = (err2 && err2.name) || 'Error';
-        if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-          throw new Error('Camera permission denied. Allow camera access and try again.');
+        // 3) Last resort: any camera
+        try {
+          const s = await navigator.mediaDevices.getUserMedia({
+            video: { width: { ideal: idealWidth }, height: { ideal: idealHeight } },
+            audio: false
+          });
+          result = { stream: s, facing: 'environment' };
+        } catch (err3) {
+          const name = (err3 && err3.name) || 'Error';
+          if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+            throw new Error('Camera permission denied. Allow camera access and try again.');
+          }
+          if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+            throw new Error('No camera device found on this system.');
+          }
+          if (name === 'NotReadableError') {
+            throw new Error('Camera is busy or unreadable — another app may be using it.');
+          }
+          throw new Error('Camera access failed: ' + (err3 && err3.message ? err3.message : name));
         }
-        if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-          throw new Error('No camera device found on this system.');
-        }
-        if (name === 'NotReadableError') {
-          throw new Error('Camera is busy or unreadable — another app may be using it.');
-        }
-        throw new Error('Camera access failed: ' + (err2 && err2.message ? err2.message : name));
       }
     }
 
-    stream = s;
+    stream = result.stream;
+    currentFacing = result.facing;
     video.srcObject = stream;
 
     try { await video.play(); } catch (e) { /* gesture provided */ }
@@ -1089,6 +1122,10 @@
       });
     }
 
+    // Auto-mirror based on which camera we actually got
+    applyMirrorForFacing(currentFacing);
+    updateCameraHUD();
+
     resize();
     await setupZoom();
     applyVideoTransform();
@@ -1097,6 +1134,75 @@
     bootCam.textContent = 'ACTIVE';
   }
 
+  /* =========================================================
+     CAMERA SWITCH (front ↔ back)
+     =========================================================
+     Gets the new stream FIRST (so a failed switch doesn't kill
+     the working camera), then swaps. This avoids a black screen
+     if the device only has one camera.
+     ========================================================= */
+  async function switchCamera() {
+    if (!stream || switchingCamera) return;
+
+    switchingCamera = true;
+    if (btnSwitch) btnSwitch.disabled = true;
+
+    const newFacing = currentFacing === 'environment' ? 'user' : 'environment';
+    const idealWidth  = LOW_POWER ? 640 : 1280;
+    const idealHeight = LOW_POWER ? 480 : 720;
+
+    try {
+      // Acquire the new camera while the old one is still running
+      const result = await openCameraByFacing(newFacing, idealWidth, idealHeight);
+
+      // Success — now stop the old stream and swap
+      stream.getTracks().forEach(function (t) { t.stop(); });
+      stream = result.stream;
+      currentFacing = result.facing;
+      video.srcObject = stream;
+
+      try { await video.play(); } catch (e) { /* ignore */ }
+
+      if (!video.videoWidth) {
+        await new Promise(function (resolve) {
+          const onReady = function () {
+            video.removeEventListener('loadedmetadata', onReady);
+            resolve();
+          };
+          video.addEventListener('loadedmetadata', onReady);
+          setTimeout(resolve, 1500);
+        });
+      }
+
+      // Auto-mirror + reset tracking + reset zoom for the new camera
+      applyMirrorForFacing(currentFacing);
+      tracks = [];
+      zoomLevel = 1;
+      usingNativeZoom = false;
+      videoTrack = null;
+
+      resize();
+      await setupZoom();
+      applyVideoTransform();
+      updateCameraHUD();
+
+      sfx.cameraSwitch();
+      toast('CAMERA: ' + (currentFacing === 'environment' ? 'BACK' : 'FRONT'), 1600);
+      addEvent('CAMERA → ' + (currentFacing === 'environment' ? 'BACK' : 'FRONT'));
+
+    } catch (err) {
+      console.warn('[SPECTRE] Camera switch failed:', err);
+      toast('NO OTHER CAMERA AVAILABLE', 2200);
+      sfx.error();
+    } finally {
+      switchingCamera = false;
+      if (btnSwitch) btnSwitch.disabled = false;
+    }
+  }
+
+  /* =========================================================
+     STOP CAMERA
+     ========================================================= */
   function stopCamera() {
     running = false;
     if (rafId) cancelAnimationFrame(rafId);
@@ -1124,6 +1230,7 @@
     btnStart.disabled = false;
     btnStop.disabled = true;
     btnPhoto.disabled = true;
+    if (btnSwitch) btnSwitch.disabled = true;
 
     $('vFaces').textContent = '0';
     $('vConf').textContent = '0%';
@@ -1164,13 +1271,14 @@
       btnStart.disabled = true;
       btnStop.disabled = false;
       btnPhoto.disabled = false;
+      if (btnSwitch) btnSwitch.disabled = false;
 
       bootTrack.textContent = 'ACTIVE';
 
       ensureAudio();
       sfx.start();
 
-      addEvent('CAMERA ACTIVE');
+      addEvent('CAMERA ACTIVE — ' + (currentFacing === 'environment' ? 'BACK' : 'FRONT'));
       startDetection();
 
     } catch (err) {
@@ -1200,6 +1308,7 @@
         btnStart.disabled = false;
         btnStop.disabled = true;
         btnPhoto.disabled = true;
+        if (btnSwitch) btnSwitch.disabled = true;
         bootTrack.textContent = 'STANDBY';
       }
     }
@@ -1227,7 +1336,6 @@
 
     const now = performance.now();
 
-    // FPS
     frameCount++;
     if (now - fpsTimer >= 500) {
       fps = Math.round((frameCount * 1000) / (now - fpsTimer));
@@ -1235,8 +1343,7 @@
       fpsTimer = now;
     }
 
-    // Detection — throttled by time on low power, otherwise per-frame
-    const detectInterval = LOW_POWER ? 100 : 0;   // ms
+    const detectInterval = LOW_POWER ? 100 : 0;
     if (detector && video.currentTime !== lastVideoTime &&
         (now - lastDetectTime) >= detectInterval) {
       lastVideoTime = video.currentTime;
@@ -1245,10 +1352,8 @@
     }
 
     updateTracks();
-
     render();
 
-    // HUD refresh (throttled; slower on low power)
     const hudInterval = LOW_POWER ? 200 : 110;
     if (now - lastHud > hudInterval) {
       lastHud = now;
@@ -1364,7 +1469,6 @@
         t.alpha = Math.min(1, t.alpha + 0.22);
       }
 
-      // Sustained high-confidence lock chime
       if (t.score > 0.7) {
         if (t.lockCandidateAt === null) t.lockCandidateAt = now;
         if (!t.locked && now - t.lockCandidateAt > 900) {
@@ -1393,7 +1497,6 @@
   function render() {
     if (!W || !H) return;
 
-    // Cap overlay redraw rate on low power (~30 fps max)
     const now = performance.now();
     if (LOW_POWER) {
       if (now - lastRenderTime < 33) return;
@@ -1402,7 +1505,6 @@
 
     ctx.clearRect(0, 0, W, H);
 
-    // --- Decorative grid (skipped on low power) ---
     if (!LOW_POWER) {
       ctx.save();
       ctx.strokeStyle = 'rgba(85,224,255,0.06)';
@@ -1415,13 +1517,11 @@
       ctx.restore();
     }
 
-    // --- Scan sweep ---
     scanPos += LOW_POWER ? 0.0025 : 0.0042;
     if (scanPos > 1) scanPos = 0;
     const sy = scanPos * H;
 
     if (LOW_POWER) {
-      // Cheap version: single line + tiny band
       ctx.fillStyle = 'rgba(85,224,255,0.12)';
       ctx.fillRect(0, sy - 24, W, 24);
       ctx.fillStyle = 'rgba(190,240,255,0.9)';
@@ -1443,10 +1543,8 @@
       ctx.restore();
     }
 
-    // --- Frame brackets (keep on all devices) ---
     drawBrackets(22, 22, W - 44, H - 44, 36, 'rgba(85,224,255,0.55)', 2);
 
-    // --- Edge ticks (skipped on low power) ---
     if (!LOW_POWER) {
       ctx.save();
       ctx.strokeStyle = 'rgba(85,224,255,0.25)';
@@ -1462,7 +1560,6 @@
       ctx.restore();
     }
 
-    // --- Centre reticle ---
     const cx = W / 2, cy = H / 2;
     const pulse = LOW_POWER ? 0.6 : (0.5 + 0.5 * Math.sin(performance.now() / 420));
 
@@ -1482,7 +1579,6 @@
     ctx.stroke();
     ctx.restore();
 
-    // --- Face boxes ---
     if (boxesOn && video.videoWidth > 0) {
       for (const t of tracks) {
         if (t.alpha <= 0.01) continue;
@@ -1513,23 +1609,19 @@
     ctx.save();
     ctx.globalAlpha = t.alpha;
 
-    // Soft fill
     ctx.fillStyle = 'rgba(85,224,255,0.06)';
     ctx.fillRect(px, py, pw, ph);
 
-    // Corner brackets
     const arm = Math.min(26, Math.max(10, Math.min(pw, ph) * 0.32));
     ctx.shadowColor = 'rgba(85,224,255,0.9)';
     ctx.shadowBlur = LOW_POWER ? 8 : 16;
     drawBrackets(px, py, pw, ph, arm, 'rgba(85,224,255,0.95)', 2);
 
-    // Sweep line inside box
     const sweepPos = ((performance.now() / 1400) % 1);
     ctx.shadowBlur = 0;
     ctx.fillStyle = 'rgba(85,224,255,0.35)';
     ctx.fillRect(px, py + ph * sweepPos, pw, 1);
 
-    // Label
     const conf = Math.round(t.score * 100);
     const label = (t.locked ? '◉ ' : '') + 'FACE ' + conf + '%';
 
@@ -1554,7 +1646,6 @@
     ctx.textBaseline = 'middle';
     ctx.fillText(label, lx + 10, ly + lh / 2 + 0.5);
 
-    // Confidence bar under the box
     const barY = py + ph + 5;
     ctx.globalAlpha = t.alpha * 0.9;
     ctx.fillStyle = 'rgba(255,255,255,0.12)';
@@ -1581,10 +1672,6 @@
 
   /* =========================================================
      PHOTO CAPTURE
-     =========================================================
-     Composites video (with all transforms baked in) plus
-     overlay canvas into a stage-sized canvas, then downloads
-     as a JPEG. No upload, no storage — the blob is local.
      ========================================================= */
   function capturePhoto() {
     if (photoBusy) return;
@@ -1600,20 +1687,18 @@
     const vw = video.videoWidth;
     const vh = video.videoHeight;
 
-    // Create photo canvas at stage size × DPR
     const c = document.createElement('canvas');
     c.width  = Math.round(W * DPR);
     c.height = Math.round(H * DPR);
     const cx = c.getContext('2d');
     cx.scale(DPR, DPR);
 
-    // --- 1. Draw the video with cover + zoom + rotation + mirror ---
+    // 1. Video with cover + zoom + mirror (no rotation anymore)
     cx.save();
     cx.translate(W / 2, H / 2);
     if (mirrorOn) cx.scale(-1, 1);
-    cx.rotate(rotAngle * Math.PI / 180);
 
-    const S = getRotScale() * getDigitalZoom();
+    const S = getDigitalZoom();
     cx.scale(S, S);
 
     const coverScale = Math.max(W / vw, H / vh);
@@ -1622,11 +1707,10 @@
     cx.drawImage(video, -dw / 2, -dh / 2, dw, dh);
     cx.restore();
 
-    // --- 2. Composite the overlay (face boxes, brackets) on top ---
+    // 2. HUD overlay on top
     cx.setTransform(1, 0, 0, 1, 0, 0);
     cx.drawImage(overlay, 0, 0, c.width, c.height);
 
-    // --- 3. Export as JPEG ---
     const filename = 'spectre_photo_' + Date.now() + '.jpg';
 
     if (c.toBlob) {
@@ -1648,7 +1732,6 @@
         toast('PHOTO SAVED — ' + filename, 2400);
       }, 'image/jpeg', 0.92);
     } else {
-      // Very old fallback
       try {
         const url = c.toDataURL('image/jpeg', 0.92);
         const a = document.createElement('a');
@@ -1693,7 +1776,6 @@
     $('vDetect').textContent = lastDetectMs ? lastDetectMs.toFixed(1) + 'ms' : '0ms';
     $('vModel').textContent = modelError ? 'ERROR' : (modelLoaded ? 'READY' : 'LOADING');
     $('vThresh').textContent = currentThreshold.toFixed(2);
-    $('vRot').textContent = rotAngle + '°';
   }
 
   /* =========================================================
@@ -1710,9 +1792,9 @@
   /* =========================================================
      CONTROLS
      ========================================================= */
-  function toggleMirror(btn) {
+  function toggleMirror() {
     mirrorOn = !mirrorOn;
-    btn.classList.toggle('active', mirrorOn);
+    mirrorBtn.classList.toggle('active', mirrorOn);
     applyVideoTransform();
     if (mirrorOn) sfx.toggleOn(); else sfx.toggleOff();
   }
@@ -1728,15 +1810,6 @@
     btn.classList.toggle('active', soundOn);
     if (soundOn) tone(880, 0.05, 0.020, 'sine', 0, true);
     else         tone(660, 0.05, 0.020, 'sine', 0, true);
-  }
-
-  function rotateCamera(btn) {
-    rotIndex = (rotIndex + 1) % ROTATIONS.length;
-    rotAngle = ROTATIONS[rotIndex];
-    applyVideoTransform();
-    sfx.rotate();
-    btn.textContent = '↻ ' + rotAngle + '°';
-    toast('ROTATION: ' + rotAngle + '°', 1400);
   }
 
   function toggleFullscreen() {
@@ -1769,15 +1842,14 @@
       case 'stop':   stopCamera(); break;
       case 'photo':  capturePhoto(); break;
       case 'boxes':  toggleBoxes(btn); break;
-      case 'mirror': toggleMirror(btn); break;
-      case 'rotate': rotateCamera(btn); break;
+      case 'mirror': toggleMirror(); break;
+      case 'switch': switchCamera(); break;
       case 'sound':  toggleSound(btn); break;
       case 'fullscreen': toggleFullscreen(); break;
       case 'reset':  resetStats(); break;
     }
   });
 
-  // Zoom buttons live in the bottom-right panel (not inside .controls)
   document.querySelector('.zoom-row').addEventListener('click', function (e) {
     const btn = e.target.closest('button[data-act]');
     if (!btn) return;
@@ -1840,9 +1912,9 @@
     if (!running) return;
     switch (e.key.toLowerCase()) {
       case 'p': capturePhoto(); break;
-      case 'm': document.querySelector('[data-act="mirror"]').click(); break;
+      case 'm': toggleMirror(); break;
       case 'b': document.querySelector('[data-act="boxes"]').click(); break;
-      case 'r': document.querySelector('[data-act="rotate"]').click(); break;
+      case 'c': switchCamera(); break;
       case 's': document.querySelector('[data-act="sound"]').click(); break;
       case 'f': toggleFullscreen(); break;
       case 'escape': stopCamera(); break;
