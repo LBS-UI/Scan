@@ -13,6 +13,8 @@
     --accent-dim:  rgba(85,224,255,.30);
     --red:         #ff3b3b;
     --amber:       #ffb545;
+    --amber-dim:   rgba(255,181,69,.35);
+    --gold:        #ffd700;
     --green:       #00ff9c;
     --panel:       rgba(4,16,22,.62);
   }
@@ -117,7 +119,6 @@
   .clock{ font-size:14px; letter-spacing:.12em; color:#eaf9ff;
     text-shadow:0 0 12px rgba(85,224,255,.6); }
 
-  /* activity log — much smaller, top right */
   .activity-panel{
     position:absolute; top:58px; right:10px;
     width:140px;
@@ -152,6 +153,7 @@
   }
   .act-time{ color:rgba(85,224,255,.55); flex:none; }
   .act-text{ color:#b6e9ff; }
+  .act-text.obj{ color:#ffd28a; }
 
   .hud-bottom{
     position:absolute; left:0; right:0; bottom:44px;
@@ -162,6 +164,7 @@
     padding:1px 0; font-size:8px; }
   .kv span{ opacity:.55; }
   .kv b{ font-weight:400; color:#c9f2ff; letter-spacing:.06em; }
+  .kv b.obj{ color:#ffd28a; }
 
   .thresh-row{
     margin-top:4px; padding-top:4px;
@@ -228,6 +231,16 @@
   .controls button:disabled{ opacity:.35; cursor:not-allowed; }
   .controls button.danger{ border-color: rgba(255,59,59,.45); color:#ff9a9a; }
   .controls button.photo{ border-color: rgba(255,215,0,.45); color:#ffe07a; }
+  .controls button.obj{
+    border-color: rgba(255,181,69,.45); color:#ffd28a;
+  }
+  .controls button.obj.active{
+    background: rgba(255,181,69,.22);
+    color:#fff2d2;
+    border-color: var(--amber);
+    box-shadow: 0 0 14px rgba(255,181,69,.45);
+  }
+  .controls button.obj:disabled{ opacity:.35; }
 
   #toast{
     position:absolute; left:50%; bottom:70px;
@@ -241,6 +254,7 @@
     z-index:14; max-width:90vw; text-align:center; border-radius:4px;
   }
   #toast.show{ opacity:1; transform: translateX(-50%) translateY(0); }
+  #toast.obj{ border-color: var(--amber-dim); color:#ffd28a; }
 
   #hud-hint{
     position:absolute; bottom:66px; left:50%;
@@ -365,7 +379,7 @@
         <div class="kv"><span>FPS</span><b id="vFps">0</b></div>
         <div class="kv"><span>RES</span><b id="vRes">—</b></div>
         <div class="kv"><span>FACES</span><b id="vFaces">0</b></div>
-        <div class="kv"><span>CONF</span><b id="vConf">0%</b></div>
+        <div class="kv"><span>OBJECTS</span><b id="vObjects" class="obj">0</b></div>
         <div class="kv"><span>CAM</span><b id="vCam">BACK</b></div>
       </div>
 
@@ -392,6 +406,7 @@
       <button data-act="stop" id="btnStop" class="danger" disabled>■ Stop</button>
       <button data-act="photo" class="photo" id="btnPhoto" disabled>◉ Photo</button>
       <button data-act="boxes" class="active">▦ Boxes</button>
+      <button data-act="objects" class="obj" id="btnObjects">◈ Objects</button>
       <button data-act="mirror">⇄ Mirror</button>
       <button data-act="switch" id="btnSwitch" disabled>↔ Cam</button>
       <button data-act="sound" class="active">♪ Sound</button>
@@ -410,11 +425,11 @@
       <div class="boot-lines">
         <div>▸ OPTICAL SENSOR <span class="ok" id="bootCam">STANDBY</span></div>
         <div>▸ FACE DETECTOR <span class="ok" id="bootModel">STANDBY</span></div>
-        <div>▸ TRACKING ENGINE <span class="ok" id="bootTrack">STANDBY</span></div>
+        <div>▸ OBJECT SCANNER <span class="ok" id="bootObj">ON DEMAND</span></div>
       </div>
       <div id="bootStatus">READY TO INITIALIZE</div>
       <button id="startBtn">▶ Start Camera</button>
-      <p class="hint">Rear camera by default · Tap video to hide/show HUD</p>
+      <p class="hint">Rear camera default · Tap video to hide HUD · Objects button loads a second AI model on first use</p>
       <div id="bootError"></div>
     </div>
   </div>
@@ -428,17 +443,25 @@
   const stage = $('stage'), video = $('video'), overlay = $('overlay'), ctx = overlay.getContext('2d');
   const flashEl = $('flash'), boot = $('boot'), startBtn = $('startBtn');
   const bootError = $('bootError'), bootStatus = $('bootStatus');
-  const bootCam = $('bootCam'), bootModel = $('bootModel'), bootTrack = $('bootTrack');
+  const bootCam = $('bootCam'), bootModel = $('bootModel'), bootObj = $('bootObj');
   const toastEl = $('toast'), camDot = $('camDot'), camStatus = $('camStatus');
   const modelStatus = $('modelStatus'), actBody = $('actBody');
-  const btnStart = $('btnStart'), btnStop = $('btnStop'), btnPhoto = $('btnPhoto'), btnSwitch = $('btnSwitch');
+  const btnStart = $('btnStart'), btnStop = $('btnStop'), btnPhoto = $('btnPhoto');
+  const btnSwitch = $('btnSwitch'), btnObjects = $('btnObjects');
   const zoomSlider = $('zoomSlider'), threshSlider = $('thresholdSlider');
   const mirrorBtn = document.querySelector('[data-act="mirror"]');
 
-  const BUNDLE_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
-  const WASM_URL   = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
-  const MODEL_URL  = 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
+  /* =========================================================
+     MODEL RESOURCES
+     ========================================================= */
+  const BUNDLE_URL       = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
+  const WASM_URL         = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
+  const FACE_MODEL_URL   = 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
+  const OBJECT_MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite';
 
+  /* =========================================================
+     LOW-POWER DETECTION
+     ========================================================= */
   const isMobileUA = /Mobi|Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
   const isNarrow = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
   const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -446,22 +469,48 @@
   const LOW_POWER = isMobileUA || isNarrow || prefersReducedMotion || cores <= 2;
   if (LOW_POWER) document.body.classList.add('low-power');
 
+  /* =========================================================
+     STATE
+     ========================================================= */
   let W=0, H=0, DPR=1;
-  let stream=null, running=false, rafId=null, detecting=false;
+  let stream=null, running=false, rafId=null;
+
+  // Face detection
   let detector=null, modelLoaded=false, modelError=null;
+  let detecting=false;
+  let tracks=[], nextTrackId=1;
+
+  // Object detection
+  let objectDetector=null, objectModelLoaded=false, objectModelLoading=false;
+  let objectsOn=false;
+  let objectDetecting=false;
+  let objectTracks=[], nextObjectId=1;
+  let objectBusy=false;
+  let lastObjectDetectTime=0;
+  let lastObjectVideoTime=-1;
+  let objectsCount=0;
+
+  // Camera
   let currentFacing='environment';
-  let mirrorOn=false, boxesOn=true, soundOn=true, currentThreshold=0.5;
+  let mirrorOn=false, boxesOn=true, soundOn=true;
+  let currentThreshold=0.5;
   let zoomLevel=1.0, zoomMin=1.0, zoomMax=3.0, zoomStep=0.1;
   let usingNativeZoom=false, videoTrack=null;
+
+  // Timing
   let lastVideoTime=-1, lastDetectTime=0, lastDetectMs=0;
   let fps=0, frameCount=0, fpsTimer=performance.now();
-  let tracks=[], nextTrackId=1;
   let scanPos=0, lastHud=0, lastRenderTime=0;
+
+  // Misc
   let events=[], photoBusy=false, switchingCamera=false;
 
   const clamp = (v,a,b) => Math.min(b, Math.max(a,v));
+  const pad2 = n => String(n).padStart(2,'0');
 
-  /* ---- AUDIO ---- */
+  /* =========================================================
+     AUDIO
+     ========================================================= */
   let audioCtx = null;
   function ensureAudio(){
     if (audioCtx) return true;
@@ -493,6 +542,8 @@
     face(){ tone(880,0.05,0.028,'sine',0); tone(1320,0.09,0.032,'sine',0.06); },
     lost(){ tone(880,0.05,0.026,'sine',0); tone(587,0.10,0.026,'sine',0.06); },
     lock(){ tone(1047,0.06,0.032,'sine',0); tone(1319,0.06,0.032,'sine',0.07); tone(1568,0.14,0.032,'sine',0.14); },
+    object(){ tone(1047,0.04,0.024,'sine',0); tone(1319,0.06,0.026,'sine',0.05); },
+    objLost(){ tone(988,0.04,0.022,'sine',0); tone(659,0.08,0.022,'sine',0.05); },
     cameraSwitch(){ tone(1400,0.030,0.026,'square',0); tone(1800,0.025,0.024,'square',0.04); tone(900,0.060,0.020,'sine',0.075); },
     toggleOn(){ tone(880,0.05,0.020,'sine'); },
     toggleOff(){ tone(660,0.05,0.020,'sine'); },
@@ -503,18 +554,25 @@
     zoomStep(){ tone(1200,0.020,0.018,'sine'); }
   };
 
+  /* =========================================================
+     TOAST
+     ========================================================= */
   let toastTimer = null;
-  function toast(msg, ms){
+  function toast(msg, ms, kind){
     toastEl.textContent = msg;
+    toastEl.classList.toggle('obj', kind === 'obj');
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(()=>toastEl.classList.remove('show'), ms||2400);
   }
 
-  function addEvent(text){
+  /* =========================================================
+     ACTIVITY LOG
+     ========================================================= */
+  function addEvent(text, isObj){
     const d = new Date();
-    const t = String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0');
-    events.unshift({time:t, text});
+    const t = pad2(d.getHours())+':'+pad2(d.getMinutes())+':'+pad2(d.getSeconds());
+    events.unshift({time:t, text, isObj});
     if (events.length > 4) events.pop();
     renderEvents();
   }
@@ -524,10 +582,13 @@
       return;
     }
     actBody.innerHTML = events.map(e =>
-      '<div class="act-item"><span class="act-time">'+e.time+'</span><span class="act-text">'+e.text+'</span></div>'
+      '<div class="act-item"><span class="act-time">'+e.time+'</span><span class="act-text'+(e.isObj?' obj':'')+'">'+e.text+'</span></div>'
     ).join('');
   }
 
+  /* =========================================================
+     STATUS
+     ========================================================= */
   function setCamStatus(state, text){
     camDot.classList.remove('active','stopped');
     if (state==='active') camDot.classList.add('active');
@@ -536,6 +597,9 @@
   }
   function setModelStatus(text){ modelStatus.textContent = 'MODEL: ' + text; }
 
+  /* =========================================================
+     TRANSFORMS
+     ========================================================= */
   function getDigitalZoom(){ return usingNativeZoom ? 1 : zoomLevel; }
   function applyVideoTransform(){
     const S = getDigitalZoom(), m = mirrorOn ? -1 : 1;
@@ -554,6 +618,9 @@
     return {x: cx + m*u, y: cy + v};
   }
 
+  /* =========================================================
+     RESIZE
+     ========================================================= */
   function resize(){
     const r = stage.getBoundingClientRect();
     DPR = Math.min(window.devicePixelRatio||1, LOW_POWER ? 1 : 2);
@@ -570,7 +637,10 @@
   window.addEventListener('resize', scheduleResize);
   window.addEventListener('orientationchange', ()=>setTimeout(resize,300));
 
-  async function loadModel(){
+  /* =========================================================
+     FACE MODEL LOADING
+     ========================================================= */
+  async function loadFaceModel(){
     if (modelLoaded) return;
     setModelStatus('LOADING'); bootModel.textContent='LOADING…';
     bootStatus.textContent='LOADING FACE DETECTOR…';
@@ -579,9 +649,13 @@
     catch(e){ modelError='AI library failed to load — check connection.'; throw new Error(modelError); }
     let fileset;
     try { fileset = await mod.FilesetResolver.forVisionTasks(WASM_URL); }
-    catch(e){ modelError='WASM runtime failed to load from CDN.'; throw new Error(modelError); }
-    bootStatus.textContent='LOADING MODEL WEIGHTS…';
-    const options = { baseOptions:{ modelAssetPath:MODEL_URL, delegate:'GPU' }, runningMode:'VIDEO', minDetectionConfidence:0.1 };
+    catch(e){ modelError='WASM runtime failed to load.'; throw new Error(modelError); }
+    bootStatus.textContent='LOADING FACE WEIGHTS…';
+    const options = {
+      baseOptions:{ modelAssetPath:FACE_MODEL_URL, delegate:'GPU' },
+      runningMode:'VIDEO',
+      minDetectionConfidence:0.1
+    };
     try { detector = await mod.FaceDetector.createFromOptions(fileset, options); }
     catch(gpuErr){
       try { options.baseOptions.delegate='CPU'; detector = await mod.FaceDetector.createFromOptions(fileset, options); }
@@ -590,6 +664,44 @@
     modelLoaded=true; modelError=null; setModelStatus('READY'); bootModel.textContent='READY';
   }
 
+  /* =========================================================
+     OBJECT MODEL LOADING (lazy — only when Objects tapped)
+     ========================================================= */
+  async function loadObjectModel(){
+    if (objectModelLoaded || objectModelLoading) return;
+    objectModelLoading = true;
+    bootObj.textContent = 'LOADING…';
+
+    let mod;
+    try { mod = await import(BUNDLE_URL); }
+    catch(e){ toast('OBJECT AI FAILED TO LOAD', 2500, 'obj'); objectModelLoading=false; throw e; }
+
+    let fileset;
+    try { fileset = await mod.FilesetResolver.forVisionTasks(WASM_URL); }
+    catch(e){ toast('OBJECT WASM FAILED', 2500, 'obj'); objectModelLoading=false; throw e; }
+
+    const options = {
+      baseOptions:{ modelAssetPath:OBJECT_MODEL_URL, delegate:'GPU' },
+      runningMode:'VIDEO',
+      scoreThreshold: 0.45,
+      maxResults: 8
+    };
+
+    try { objectDetector = await mod.ObjectDetector.createFromOptions(fileset, options); }
+    catch(gpuErr){
+      try { options.baseOptions.delegate='CPU'; objectDetector = await mod.ObjectDetector.createFromOptions(fileset, options); }
+      catch(cpuErr){ toast('OBJECT MODEL FAILED', 2500, 'obj'); objectModelLoading=false; throw cpuErr; }
+    }
+
+    objectModelLoaded = true;
+    objectModelLoading = false;
+    bootObj.textContent = 'READY';
+    toast('OBJECT SCANNER READY', 2000, 'obj');
+  }
+
+  /* =========================================================
+     ZOOM
+     ========================================================= */
   async function setupZoom(){
     if (!stream) return;
     const vTracks = stream.getVideoTracks();
@@ -626,6 +738,9 @@
     if (Math.abs(parseFloat(zoomSlider.value)-zoomLevel) > 0.01) zoomSlider.value = zoomLevel;
   }
 
+  /* =========================================================
+     CAMERA
+     ========================================================= */
   async function openCameraByFacing(facing, iw, ih){
     try {
       const s = await navigator.mediaDevices.getUserMedia({
@@ -655,21 +770,14 @@
     catch(e1){
       try { result = await openCameraByFacing('user', iw, ih); }
       catch(e2){
-        try {
-          const s = await navigator.mediaDevices.getUserMedia({
-            video:{ width:{ideal:iw}, height:{ideal:ih} }, audio:false
-          });
-          result = { stream:s, facing:'environment' };
-        } catch(e3){
-          const name = (e3 && e3.name) || 'Error';
-          if (name==='NotAllowedError' || name==='PermissionDeniedError')
-            throw new Error('Camera permission denied.');
-          if (name==='NotFoundError' || name==='DevicesNotFoundError')
-            throw new Error('No camera device found.');
-          if (name==='NotReadableError')
-            throw new Error('Camera busy — another app may be using it.');
-          throw new Error('Camera access failed: ' + name);
-        }
+        const name = (e2 && e2.name) || 'Error';
+        if (name==='NotAllowedError' || name==='PermissionDeniedError')
+          throw new Error('Camera permission denied.');
+        if (name==='NotFoundError' || name==='DevicesNotFoundError')
+          throw new Error('No camera device found.');
+        if (name==='NotReadableError')
+          throw new Error('Camera busy — another app may be using it.');
+        throw new Error('Camera access failed: ' + name);
       }
     }
     stream = result.stream;
@@ -717,7 +825,7 @@
       }
       mirrorOn = (currentFacing === 'user');
       mirrorBtn.classList.toggle('active', mirrorOn);
-      tracks = [];
+      tracks = []; objectTracks = [];
       zoomLevel = 1; usingNativeZoom = false; videoTrack = null;
       resize();
       await setupZoom();
@@ -742,12 +850,16 @@
     videoTrack = null; usingNativeZoom = false; zoomLevel = 1;
     video.srcObject = null;
     tracks = []; nextTrackId = 1;
+    objectTracks = []; nextObjectId = 1;
+    objectsOn = false;
+    objectsCount = 0;
+    if (btnObjects) btnObjects.classList.remove('active');
     ctx.clearRect(0,0,overlay.width,overlay.height);
     setCamStatus('stopped','CAMERA STOPPED');
-    bootCam.textContent='STOPPED'; bootTrack.textContent='STANDBY';
+    bootCam.textContent='STOPPED';
     btnStart.disabled=false; btnStop.disabled=true; btnPhoto.disabled=true;
     if (btnSwitch) btnSwitch.disabled = true;
-    $('vFaces').textContent='0'; $('vConf').textContent='0%';
+    $('vFaces').textContent='0'; $('vObjects').textContent='0';
     $('vDetect').textContent='0ms'; $('vRes').textContent='—';
     $('vFps').textContent='0';
     $('vModel').textContent = modelLoaded ? 'READY' : 'IDLE';
@@ -757,6 +869,9 @@
     toast('CAMERA STOPPED', 1500);
   }
 
+  /* =========================================================
+     START FLOW
+     ========================================================= */
   async function startFlow(fromBoot){
     if (fromBoot){
       startBtn.disabled=true; startBtn.textContent='◌ INITIALIZING…';
@@ -764,12 +879,11 @@
     }
     try {
       await startCamera();
-      if (!modelLoaded) await loadModel();
+      if (!modelLoaded) await loadFaceModel();
       boot.classList.add('hidden');
       document.body.classList.add('online');
       btnStart.disabled=true; btnStop.disabled=false; btnPhoto.disabled=false;
       if (btnSwitch) btnSwitch.disabled=false;
-      bootTrack.textContent='ACTIVE';
       ensureAudio(); sfx.start();
       addEvent('ACTIVE — ' + (currentFacing==='environment'?'BACK':'FRONT'));
       startDetection();
@@ -791,13 +905,16 @@
         toast('ERROR: ' + msg, 4000);
         btnStart.disabled=false; btnStop.disabled=true; btnPhoto.disabled=true;
         if (btnSwitch) btnSwitch.disabled=true;
-        bootTrack.textContent='STANDBY';
       }
     }
   }
 
+  /* =========================================================
+     DETECTION LOOP
+     ========================================================= */
   function startDetection(){
     running = true; lastVideoTime = -1; lastDetectTime = 0;
+    lastObjectDetectTime = 0; lastObjectVideoTime = -1;
     fpsTimer = performance.now(); frameCount = 0;
     if (rafId) cancelAnimationFrame(rafId);
     rafId = requestAnimationFrame(loop);
@@ -808,23 +925,40 @@
     rafId = requestAnimationFrame(loop);
     if (video.readyState < 2 || !video.videoWidth) return;
     const now = performance.now();
+
     frameCount++;
     if (now - fpsTimer >= 500){
       fps = Math.round((frameCount*1000)/(now-fpsTimer));
       frameCount = 0; fpsTimer = now;
     }
-    const detectInterval = LOW_POWER ? 100 : 0;
-    if (detector && video.currentTime !== lastVideoTime && (now - lastDetectTime) >= detectInterval){
+
+    // Face detection
+    const faceInterval = LOW_POWER ? 100 : 0;
+    if (detector && video.currentTime !== lastVideoTime && (now - lastDetectTime) >= faceInterval){
       lastVideoTime = video.currentTime; lastDetectTime = now;
-      runDetection();
+      runFaceDetection();
     }
+
+    // Object detection (throttled more aggressively)
+    const objectInterval = LOW_POWER ? 400 : 200;
+    if (objectsOn && objectDetector &&
+        video.currentTime !== lastObjectVideoTime &&
+        (now - lastObjectDetectTime) >= objectInterval){
+      lastObjectVideoTime = video.currentTime;
+      lastObjectDetectTime = now;
+      runObjectDetection();
+    }
+
     updateTracks();
+    updateObjectTracks();
     render();
+
     const hudInterval = LOW_POWER ? 200 : 110;
     if (now - lastHud > hudInterval){ lastHud = now; updateHUD(); }
   }
 
-  function runDetection(){
+  /* ---------- Face detection ---------- */
+  function runFaceDetection(){
     if (detecting || !detector) return;
     detecting = true;
     const t0 = performance.now();
@@ -911,6 +1045,94 @@
     }
   }
 
+  /* ---------- Object detection ---------- */
+  function runObjectDetection(){
+    if (objectDetecting || !objectDetector) return;
+    objectDetecting = true;
+    let result;
+    try { result = objectDetector.detectForVideo(video, performance.now()); }
+    catch(e){ objectDetecting = false; return; }
+    if (result && typeof result.then === 'function'){
+      result.then(r=>{
+        processObjectDetections((r && r.detections) || []);
+        objectDetecting = false;
+      }).catch(()=>{ objectDetecting = false; });
+    } else {
+      processObjectDetections((result && result.detections) || []);
+      objectDetecting = false;
+    }
+  }
+
+  function processObjectDetections(detections){
+    for (const t of objectTracks) t.matched = false;
+
+    for (const det of detections){
+      const box = det.boundingBox;
+      if (!box) continue;
+      const cat = det.categories && det.categories[0];
+      if (!cat) continue;
+      const score = (typeof cat.score === 'number') ? cat.score : 0;
+      const label = (cat.categoryName || 'object').toString();
+
+      // Skip the "person" class if a face already covers most of it
+      // (avoids heavy overlap — but still allow if no face detected nearby)
+      const dcx = box.originX + box.width/2;
+      const dcy = box.originY + box.height/2;
+
+      let best = null, bestDist = Infinity;
+      for (const t of objectTracks){
+        if (t.matched) continue;
+        if (t.label !== label) continue;
+        const tcx = t.box.x + t.box.width/2;
+        const tcy = t.box.y + t.box.height/2;
+        const dist = Math.hypot(dcx-tcx, dcy-tcy);
+        if (dist < bestDist){ bestDist = dist; best = t; }
+      }
+      const limit = Math.max(box.width, box.height) * 1.1;
+
+      if (best && bestDist < limit){
+        best.matched = true;
+        best.missed = 0;
+        const k = 0.5;
+        best.box.x += (box.originX - best.box.x)*k;
+        best.box.y += (box.originY - best.box.y)*k;
+        best.box.width += (box.width - best.box.width)*k;
+        best.box.height += (box.height - best.box.height)*k;
+        best.score += (score - best.score)*0.3;
+      } else {
+        objectTracks.push({
+          id: nextObjectId++,
+          label: label,
+          box: { x:box.originX, y:box.originY, width:box.width, height:box.height },
+          score: score,
+          alpha: 0,
+          missed: 0,
+          matched: true
+        });
+      }
+    }
+  }
+
+  function updateObjectTracks(){
+    let leaves = 0;
+    for (const t of objectTracks){
+      if (!t.matched){
+        t.missed++;
+        if (t.missed > 2) t.alpha = Math.max(0, t.alpha - 0.18);
+      } else {
+        t.alpha = Math.min(1, t.alpha + 0.3);
+      }
+      if (t.alpha <= 0.01 && t.missed > 5) leaves++;
+    }
+    if (leaves > 0){
+      objectTracks = objectTracks.filter(t => !(t.alpha <= 0.01 && t.missed > 5));
+    }
+    objectsCount = objectTracks.filter(t => t.alpha > 0.5).length;
+  }
+
+  /* =========================================================
+     RENDERING
+     ========================================================= */
   function render(){
     if (!W || !H) return;
     const now = performance.now();
@@ -920,6 +1142,7 @@
     }
     ctx.clearRect(0,0,W,H);
 
+    // Grid (not on low power)
     if (!LOW_POWER){
       ctx.save();
       ctx.strokeStyle = 'rgba(85,224,255,0.055)';
@@ -930,6 +1153,7 @@
       ctx.stroke(); ctx.restore();
     }
 
+    // Scan sweep
     scanPos += LOW_POWER ? 0.0025 : 0.0042;
     if (scanPos > 1) scanPos = 0;
     const sy = scanPos * H;
@@ -953,14 +1177,55 @@
       ctx.restore();
     }
 
+    // Frame brackets
     drawBrackets(16, 16, W-32, H-32, 28, 'rgba(85,224,255,0.5)', 1.5);
 
+    // --- CENTRE CROSSHAIR RETICLE ---
+    drawCrosshair(W/2, H/2);
+
+    // Object boxes (drawn first, so faces layer on top)
+    if (objectsOn && video.videoWidth > 0){
+      for (const t of objectTracks){
+        if (t.alpha <= 0.01) continue;
+        drawObjectBox(t);
+      }
+    }
+
+    // Face boxes
     if (boxesOn && video.videoWidth > 0){
       for (const t of tracks){
         if (t.alpha <= 0.01) continue;
         drawFaceBox(t);
       }
     }
+  }
+
+  function drawCrosshair(cx, cy){
+    const pulse = LOW_POWER ? 0.6 : (0.5 + 0.5 * Math.sin(performance.now()/420));
+
+    ctx.save();
+    // Tick marks
+    ctx.strokeStyle = 'rgba(85,224,255,' + (0.35 + pulse*0.35) + ')';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx - 22, cy);  ctx.lineTo(cx - 8, cy);
+    ctx.moveTo(cx + 8, cy);   ctx.lineTo(cx + 22, cy);
+    ctx.moveTo(cx, cy - 22);  ctx.lineTo(cx, cy - 8);
+    ctx.moveTo(cx, cy + 8);   ctx.lineTo(cx, cy + 22);
+    ctx.stroke();
+
+    // Outer ring
+    ctx.beginPath();
+    ctx.arc(cx, cy, 16 + pulse*2, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(85,224,255,' + (0.15 + pulse*0.15) + ')';
+    ctx.stroke();
+
+    // Tiny centre dot
+    ctx.fillStyle = 'rgba(150,240,255,' + (0.5 + pulse*0.4) + ')';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   function drawFaceBox(t){
@@ -1017,6 +1282,68 @@
     ctx.restore();
   }
 
+  function drawObjectBox(t){
+    const p1 = videoToCanvas(t.box.x, t.box.y);
+    const p2 = videoToCanvas(t.box.x + t.box.width, t.box.y);
+    const p3 = videoToCanvas(t.box.x + t.box.width, t.box.y + t.box.height);
+    const p4 = videoToCanvas(t.box.x, t.box.y + t.box.height);
+    const minX = Math.min(p1.x,p2.x,p3.x,p4.x), maxX = Math.max(p1.x,p2.x,p3.x,p4.x);
+    const minY = Math.min(p1.y,p2.y,p3.y,p4.y), maxY = Math.max(p1.y,p2.y,p3.y,p4.y);
+    const bx = minX, by = minY, bw = maxX-minX, bh = maxY-minY;
+    const pad = 6, px = bx-pad, py = by-pad, pw = bw+pad*2, ph = bh+pad*2;
+
+    ctx.save();
+    ctx.globalAlpha = t.alpha;
+
+    // Amber tint
+    ctx.fillStyle = 'rgba(255,181,69,0.07)';
+    ctx.fillRect(px, py, pw, ph);
+
+    // Brackets (amber)
+    const arm = Math.min(18, Math.max(7, Math.min(pw, ph)*0.30));
+    ctx.shadowColor = 'rgba(255,181,69,0.9)';
+    ctx.shadowBlur = LOW_POWER ? 5 : 10;
+    drawBrackets(px, py, pw, ph, arm, 'rgba(255,181,69,0.95)', 1.8);
+
+    // Sweep
+    const sweepPos = ((performance.now()/1600) % 1);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255,181,69,0.35)';
+    ctx.fillRect(px, py + ph*sweepPos, pw, 1);
+
+    // Label: "CUP 87%"
+    const conf = Math.round(t.score*100);
+    const label = t.label.toUpperCase() + ' ' + conf + '%';
+    ctx.font = '600 9px "Share Tech Mono", monospace';
+    const lw = ctx.measureText(label).width + 12;
+    const lh = 15;
+    let lx = clamp(px, 4, W-lw-4);
+    let ly = py - lh - 3;
+    if (ly < 4) ly = py + ph + 3;
+
+    ctx.globalAlpha = t.alpha;
+    ctx.fillStyle = 'rgba(26,14,4,0.86)';
+    ctx.fillRect(lx, ly, lw, lh);
+    ctx.strokeStyle = 'rgba(255,181,69,0.85)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(lx+0.5, ly+0.5, lw-1, lh-1);
+    ctx.fillStyle = 'rgba(255,181,69,0.95)';
+    ctx.fillRect(lx, ly, 2.5, lh);
+    ctx.fillStyle = '#ffd9a1';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, lx+8, ly+lh/2+0.5);
+
+    // Confidence bar under box
+    const barY = py + ph + 3;
+    ctx.globalAlpha = t.alpha * 0.9;
+    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    ctx.fillRect(px, barY, pw, 2);
+    ctx.fillStyle = 'rgba(255,181,69,0.95)';
+    ctx.fillRect(px, barY, pw * clamp(t.score,0,1), 2);
+
+    ctx.restore();
+  }
+
   function drawBrackets(x,y,w,h,len,color,lw){
     ctx.save();
     ctx.strokeStyle = color; ctx.lineWidth = lw||1; ctx.lineCap = 'square';
@@ -1028,6 +1355,9 @@
     ctx.stroke(); ctx.restore();
   }
 
+  /* =========================================================
+     PHOTO CAPTURE
+     ========================================================= */
   function capturePhoto(){
     if (photoBusy) return;
     if (!video.videoWidth || !video.videoHeight){ toast('NO FRAME', 1500); return; }
@@ -1078,6 +1408,9 @@
     flashTimer = setTimeout(()=>flashEl.classList.remove('active'), 110);
   }
 
+  /* =========================================================
+     HUD UPDATE
+     ========================================================= */
   function updateHUD(){
     const visible = tracks.filter(t=>t.alpha > 0.5);
     const n = visible.length;
@@ -1087,18 +1420,24 @@
     $('vFps').textContent = fps;
     $('vRes').textContent = video.videoWidth ? (video.videoWidth+'×'+video.videoHeight) : '—';
     $('vFaces').textContent = n;
-    $('vConf').textContent = avgConf+'%';
+    $('vObjects').textContent = objectsCount;
     $('vDetect').textContent = lastDetectMs ? lastDetectMs.toFixed(1)+'ms' : '0ms';
     $('vModel').textContent = modelError ? 'ERROR' : (modelLoaded ? 'READY' : 'LOADING');
     $('vThresh').textContent = currentThreshold.toFixed(2);
   }
 
+  /* =========================================================
+     CLOCK
+     ========================================================= */
   function tickClock(){
-    const d = new Date(), pad = n=>String(n).padStart(2,'0');
-    $('clock').textContent = pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
+    const d = new Date();
+    $('clock').textContent = pad2(d.getHours())+':'+pad2(d.getMinutes())+':'+pad2(d.getSeconds());
   }
   tickClock(); setInterval(tickClock, 1000);
 
+  /* =========================================================
+     CONTROLS
+     ========================================================= */
   function toggleMirror(){
     mirrorOn = !mirrorOn;
     mirrorBtn.classList.toggle('active', mirrorOn);
@@ -1109,6 +1448,31 @@
     boxesOn = !boxesOn;
     btn.classList.toggle('active', boxesOn);
     if (boxesOn) sfx.toggleOn(); else sfx.toggleOff();
+  }
+  async function toggleObjects(btn){
+    if (objectBusy) return;
+    objectBusy = true;
+    try {
+      if (!objectModelLoaded){
+        // Load the model lazily on first use
+        btn.disabled = true;
+        toast('LOADING OBJECT SCANNER…', 3000, 'obj');
+        try {
+          await loadObjectModel();
+        } catch(e){
+          btn.disabled = false;
+          btnObjects.style.opacity = '0.5';
+          return;
+        }
+        btn.disabled = false;
+      }
+      objectsOn = !objectsOn;
+      btn.classList.toggle('active', objectsOn);
+      if (!objectsOn) objectTracks = [];
+      if (objectsOn) sfx.toggleOn(); else sfx.toggleOff();
+    } finally {
+      objectBusy = false;
+    }
   }
   function toggleSound(btn){
     soundOn = !soundOn;
@@ -1131,7 +1495,7 @@
     sfx.reset(); toast('STATS RESET', 1400);
   }
 
-  /* ---- HUD toggle (tap video to hide) ---- */
+  // Tap video to hide HUD
   stage.addEventListener('click', function(e){
     if (!running) return;
     if (e.target.closest && e.target.closest('button, input, .controls, .zoom-row, .activity-panel')) return;
@@ -1146,6 +1510,7 @@
       case 'stop': stopCamera(); break;
       case 'photo': capturePhoto(); break;
       case 'boxes': toggleBoxes(btn); break;
+      case 'objects': toggleObjects(btn); break;
       case 'mirror': toggleMirror(); break;
       case 'switch': switchCamera(); break;
       case 'sound': toggleSound(btn); break;
@@ -1170,6 +1535,7 @@
   });
   startBtn.addEventListener('click', ()=>startFlow(true));
 
+  /* ---- PINCH TO ZOOM ---- */
   let pinchStartDist=0, pinchStartZoom=1;
   stage.addEventListener('touchstart', e=>{
     if (e.touches.length === 2 && running){
@@ -1193,12 +1559,14 @@
     if (e.touches.length < 2) pinchStartDist = 0;
   });
 
+  /* ---- KEYBOARD ---- */
   window.addEventListener('keydown', e=>{
     if (!running) return;
     switch(e.key.toLowerCase()){
       case 'p': capturePhoto(); break;
       case 'm': toggleMirror(); break;
       case 'b': document.querySelector('[data-act="boxes"]').click(); break;
+      case 'o': if (btnObjects) btnObjects.click(); break;
       case 'c': switchCamera(); break;
       case 's': document.querySelector('[data-act="sound"]').click(); break;
       case 'f': toggleFullscreen(); break;
@@ -1207,6 +1575,7 @@
     }
   });
 
+  /* ---- VISIBILITY ---- */
   document.addEventListener('visibilitychange', ()=>{
     if (document.hidden){
       if (rafId){ cancelAnimationFrame(rafId); rafId = null; }
@@ -1216,10 +1585,12 @@
     }
   });
 
+  /* ---- CLEANUP ---- */
   window.addEventListener('beforeunload', ()=>{
     if (stream) stream.getTracks().forEach(t=>t.stop());
   });
 
+  /* ---- INIT ---- */
   resize();
   applyVideoTransform();
 })();
