@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
 <title>SPECTRE // Facial Recon</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -11,434 +11,327 @@
   :root{
     --accent:      #55e0ff;
     --accent-dim:  rgba(85,224,255,.30);
-    --accent-soft: rgba(85,224,255,.12);
     --red:         #ff3b3b;
     --amber:       #ffb545;
     --green:       #00ff9c;
     --panel:       rgba(4,16,22,.62);
   }
-
   *{ margin:0; padding:0; box-sizing:border-box; }
-
   html, body{
     height:100%; background:#000; overflow:hidden;
-    font-family:"Share Tech Mono", ui-monospace, "Courier New", monospace;
-    color:var(--accent);
-    -webkit-font-smoothing:antialiased;
-    user-select:none;
-    -webkit-tap-highlight-color:transparent;
-    touch-action: none;
+    font-family:"Share Tech Mono", ui-monospace, monospace;
+    color:var(--accent); -webkit-font-smoothing:antialiased;
+    user-select:none; -webkit-tap-highlight-color:transparent;
+    touch-action:none;
   }
-
   #app{ position:fixed; inset:0; background:#000; }
-
-  /* ---------- STAGE ---------- */
   #stage{ position:absolute; inset:0; overflow:hidden; background:#000; }
-
   #video{
-    position:absolute; inset:0;
-    width:100%; height:100%;
-    object-fit:cover;
-    background:#000;
-    transform-origin: 50% 50%;
-    will-change: transform;
+    position:absolute; inset:0; width:100%; height:100%;
+    object-fit:cover; background:#000; transform-origin:50% 50%;
+    will-change:transform;
   }
-
-  #overlay{
-    position:absolute; inset:0;
-    pointer-events:none;
-    z-index:2;
-  }
-
+  #overlay{ position:absolute; inset:0; pointer-events:none; z-index:2; }
   .scanlines{
     position:absolute; inset:0; pointer-events:none; z-index:3;
-    background: repeating-linear-gradient(
-      to bottom,
-      rgba(0,0,0,.22) 0px,
-      rgba(0,0,0,.22) 1px,
-      transparent 1px,
-      transparent 3px
-    );
-    animation: scanDrift 8s linear infinite;
-    opacity:.75;
+    background: repeating-linear-gradient(to bottom,
+      rgba(0,0,0,.22) 0px, rgba(0,0,0,.22) 1px,
+      transparent 1px, transparent 3px);
+    animation: scanDrift 8s linear infinite; opacity:.75;
   }
-  @keyframes scanDrift{ to{ background-position: 0 120px; } }
-
+  @keyframes scanDrift{ to{ background-position:0 120px; } }
   .vignette{
     position:absolute; inset:0; pointer-events:none; z-index:4;
     background: radial-gradient(ellipse 78% 72% at 50% 50%,
-                rgba(0,0,0,0) 42%, rgba(0,0,0,.45) 80%, rgba(0,0,0,.86) 100%);
+      rgba(0,0,0,0) 42%, rgba(0,0,0,.45) 80%, rgba(0,0,0,.86) 100%);
   }
-
   .flicker{
     position:absolute; inset:0; pointer-events:none; z-index:5;
     background: rgba(85,224,255,.05);
-    animation: flick 5s steps(2) infinite;
-    mix-blend-mode: overlay;
+    animation: flick 5s steps(2) infinite; mix-blend-mode:overlay;
   }
   @keyframes flick{
-    0%,100%{ opacity:.02; }
-    12%{ opacity:.06; }
-    18%{ opacity:.01; }
-    45%{ opacity:.045; }
-    62%{ opacity:.02; }
-    77%{ opacity:.07; }
+    0%,100%{opacity:.02;} 12%{opacity:.06;} 18%{opacity:.01;}
+    45%{opacity:.045;} 62%{opacity:.02;} 77%{opacity:.07;}
   }
-
-  /* ---------- PHOTO FLASH ---------- */
   #flash{
-    position:absolute; inset:0; z-index:20;
-    background:#fff;
-    opacity:0;
-    pointer-events:none;
-    transition: opacity .12s ease;
+    position:absolute; inset:0; z-index:20; background:#fff;
+    opacity:0; pointer-events:none; transition:opacity .12s ease;
   }
   #flash.active{ opacity:.75; }
 
-  /* ---------- HUD ---------- */
+  /* ---------- HUD (compact) ---------- */
   #hud{
-    position:absolute; inset:0; z-index:10;
-    pointer-events:none;
-    font-size:11px;
-    letter-spacing:.14em;
-    text-transform:uppercase;
-    opacity:0;
-    transition: opacity .8s ease .2s;
+    position:absolute; inset:0; z-index:10; pointer-events:none;
+    font-size:10px; letter-spacing:.12em; text-transform:uppercase;
+    opacity:0; transition: opacity .5s ease .1s;
   }
   body.online #hud{ opacity:1; }
+  body.hud-hidden #hud{ opacity:0; }
+  body.hud-hidden #hud *{ pointer-events:none !important; }
 
   .panel{
     background: var(--panel);
     border:1px solid var(--accent-dim);
-    padding:9px 13px;
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-    box-shadow: 0 0 26px rgba(85,224,255,.08), inset 0 0 26px rgba(85,224,255,.04);
+    padding:5px 7px;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    box-shadow: 0 0 20px rgba(85,224,255,.06);
     position:relative;
   }
   .panel::before{
     content:""; position:absolute; top:-1px; left:-1px;
-    width:10px; height:10px;
+    width:7px; height:7px;
     border-top:1px solid var(--accent); border-left:1px solid var(--accent);
   }
   .panel::after{
     content:""; position:absolute; bottom:-1px; right:-1px;
-    width:10px; height:10px;
+    width:7px; height:7px;
     border-bottom:1px solid var(--accent); border-right:1px solid var(--accent);
   }
 
   .hud-top{
     position:absolute; top:0; left:0; right:0;
-    padding:16px 18px;
-    display:flex; justify-content:space-between; align-items:flex-start; gap:10px;
+    padding:8px 10px;
+    display:flex; justify-content:space-between; align-items:flex-start; gap:6px;
   }
   .hud-top .right{ text-align:right; }
-
-  .brand{ font-size:14px; letter-spacing:.28em; color:#eaf9ff; text-shadow:0 0 14px rgba(85,224,255,.7); }
-  .brand .dim{ color:var(--accent); opacity:.55; font-size:10px; letter-spacing:.16em; }
-
-  .sub{ font-size:10px; opacity:.75; margin-top:4px; display:flex; align-items:center; gap:7px; }
+  .brand{ font-size:11px; letter-spacing:.18em; color:#eaf9ff;
+    text-shadow:0 0 12px rgba(85,224,255,.7); }
+  .brand .dim{ display:none; }
+  .sub{ font-size:8px; opacity:.75; margin-top:2px;
+    display:flex; align-items:center; gap:5px; }
   .hud-top .right .sub{ justify-content:flex-end; }
 
   .dot{
-    width:7px; height:7px; border-radius:50%;
-    background:var(--amber);
-    box-shadow:0 0 10px var(--amber);
+    width:6px; height:6px; border-radius:50%;
+    background:var(--amber); box-shadow:0 0 8px var(--amber);
     display:inline-block; flex:none;
   }
   .dot.active{
     background:var(--green);
-    box-shadow:0 0 10px var(--green), 0 0 22px rgba(0,255,156,.5);
+    box-shadow:0 0 8px var(--green), 0 0 18px rgba(0,255,156,.5);
     animation: blink 1.25s infinite;
   }
   .dot.stopped{ background:#666; box-shadow:none; }
   @keyframes blink{ 0%,100%{opacity:1;} 50%{opacity:.12;} }
+  .clock{ font-size:14px; letter-spacing:.12em; color:#eaf9ff;
+    text-shadow:0 0 12px rgba(85,224,255,.6); }
 
-  .clock{ font-size:20px; letter-spacing:.16em; color:#eaf9ff; text-shadow:0 0 16px rgba(85,224,255,.6); }
-
-  /* ---------- ACTIVITY LOG ---------- */
+  /* activity log — much smaller, top right */
   .activity-panel{
-    position:absolute; top:100px; right:18px;
-    width:260px;
+    position:absolute; top:58px; right:10px;
+    width:140px;
     background:var(--panel);
     border:1px solid var(--accent-dim);
-    padding:9px 12px;
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-    box-shadow: 0 0 26px rgba(85,224,255,.08);
+    padding:4px 6px;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
   }
   .activity-panel::before{
     content:""; position:absolute; top:-1px; left:-1px;
-    width:8px; height:8px;
+    width:6px; height:6px;
     border-top:1px solid var(--accent); border-left:1px solid var(--accent);
   }
   .activity-panel::after{
     content:""; position:absolute; bottom:-1px; right:-1px;
-    width:8px; height:8px;
+    width:6px; height:6px;
     border-bottom:1px solid var(--accent); border-right:1px solid var(--accent);
   }
   .act-head{
-    font-size:9px; letter-spacing:.18em; opacity:.55;
-    margin-bottom:6px; padding-bottom:5px;
+    font-size:7px; letter-spacing:.14em; opacity:.55;
+    margin-bottom:3px; padding-bottom:3px;
     border-bottom:1px solid rgba(85,224,255,.12);
   }
-  .act-body{
-    max-height:90px; overflow:hidden;
-    display:flex; flex-direction:column; gap:3px;
-  }
-  .act-empty{ font-size:9px; opacity:.35; letter-spacing:.12em; }
-  .act-item{
-    display:flex; gap:8px;
-    font-size:9px; letter-spacing:.08em; line-height:1.5;
-    animation: actIn .3s ease;
-  }
+  .act-body{ max-height:60px; overflow:hidden;
+    display:flex; flex-direction:column; gap:2px; }
+  .act-empty{ font-size:7px; opacity:.35; letter-spacing:.1em; }
+  .act-item{ display:flex; gap:6px; font-size:7px;
+    letter-spacing:.06em; line-height:1.4; animation: actIn .3s ease; }
   @keyframes actIn{
-    from{ opacity:0; transform: translateX(6px); }
-    to{ opacity:1; transform: translateX(0); }
+    from{ opacity:0; transform:translateX(4px); }
+    to{ opacity:1; transform:translateX(0); }
   }
   .act-time{ color:rgba(85,224,255,.55); flex:none; }
   .act-text{ color:#b6e9ff; }
 
-  /* ---------- BOTTOM PANELS ---------- */
   .hud-bottom{
-    position:absolute; left:0; right:0; bottom:64px;
-    padding:0 18px;
-    display:flex; justify-content:space-between; align-items:flex-end; gap:10px;
+    position:absolute; left:0; right:0; bottom:44px;
+    padding:0 8px;
+    display:flex; justify-content:space-between; align-items:flex-end; gap:6px;
   }
-  .kv{ display:flex; justify-content:space-between; gap:18px; padding:2px 0; font-size:10px; }
+  .kv{ display:flex; justify-content:space-between; gap:10px;
+    padding:1px 0; font-size:8px; }
   .kv span{ opacity:.55; }
-  .kv b{ font-weight:400; color:#c9f2ff; letter-spacing:.1em; }
+  .kv b{ font-weight:400; color:#c9f2ff; letter-spacing:.06em; }
 
   .thresh-row{
-    margin-top:6px; padding-top:6px;
+    margin-top:4px; padding-top:4px;
     border-top:1px solid rgba(85,224,255,.12);
   }
   input[type="range"]{
     -webkit-appearance:none; appearance:none;
-    width:100%; height:3px;
+    width:100%; height:2px;
     background:rgba(85,224,255,0.2);
     border-radius:2px; outline:none; cursor:pointer;
     pointer-events:auto;
   }
   input[type="range"]::-webkit-slider-thumb{
     -webkit-appearance:none; appearance:none;
-    width:12px; height:12px; border-radius:50%;
-    background:#55e0ff;
-    box-shadow:0 0 10px rgba(85,224,255,0.8);
-    cursor:pointer;
+    width:10px; height:10px; border-radius:50%;
+    background:#55e0ff; box-shadow:0 0 8px rgba(85,224,255,0.8);
   }
   input[type="range"]::-moz-range-thumb{
-    width:12px; height:12px; border-radius:50%;
+    width:10px; height:10px; border-radius:50%;
     background:#55e0ff; border:none;
-    box-shadow:0 0 10px rgba(85,224,255,0.8);
-    cursor:pointer;
+    box-shadow:0 0 8px rgba(85,224,255,0.8);
   }
-
-  .zoom-row{
-    display:flex; align-items:center; gap:6px;
-    margin-top:5px;
-  }
+  .zoom-row{ display:flex; align-items:center; gap:4px; margin-top:3px; }
   .zoom-row input[type="range"]{ flex:1; }
   .zoom-btn{
-    width:22px; height:22px;
-    padding:0; flex:none;
+    width:18px; height:18px; padding:0; flex:none;
     background: rgba(85,224,255,0.10);
     border:1px solid var(--accent-dim);
-    color: var(--accent);
-    font-family: inherit;
-    font-size: 14px; line-height:1;
+    color:var(--accent); font-family:inherit;
+    font-size:12px; line-height:1;
     display:flex; align-items:center; justify-content:center;
     cursor:pointer; pointer-events:auto;
-    transition: all .15s ease;
-    border-radius:3px;
+    transition:all .15s ease; border-radius:3px;
   }
-  .zoom-btn:hover{
-    background: rgba(85,224,255,0.22);
-    border-color: var(--accent);
-  }
-  .zoom-btn:active{ transform: translateY(1px); }
+  .zoom-btn:active{ background: rgba(85,224,255,0.3); }
 
-  /* ---------- CONTROLS ---------- */
+  /* Controls — compact pill buttons */
   .controls{
-    position:absolute; left:50%; bottom:16px;
+    position:absolute; left:50%; bottom:8px;
     transform: translateX(-50%);
-    display:flex; gap:8px;
-    pointer-events:auto; z-index:12;
-    flex-wrap:wrap; justify-content:center;
-    padding:0 10px;
+    display:flex; gap:4px; flex-wrap:wrap; justify-content:center;
+    pointer-events:auto; z-index:12; padding:0 6px;
+    max-width:96vw;
   }
   .controls button{
     pointer-events:auto;
     font-family:inherit;
-    font-size:10px; letter-spacing:.14em; text-transform:uppercase;
+    font-size:7.5px; letter-spacing:.06em; text-transform:uppercase;
     color:#a9e9ff;
-    background: rgba(4,20,28,.78);
+    background: rgba(4,20,28,.82);
     border:1px solid var(--accent-dim);
-    padding:9px 14px; cursor:pointer;
-    transition: all .16s ease;
+    padding:6px 8px; cursor:pointer;
+    transition: all .15s ease;
     backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-    white-space:nowrap;
+    white-space:nowrap; border-radius:4px;
   }
-  .controls button:hover:not(:disabled){
-    background: rgba(85,224,255,.14);
-    color:#eaf9ff;
-    box-shadow: 0 0 20px rgba(85,224,255,.35);
-    border-color: var(--accent);
-  }
-  .controls button:active:not(:disabled){ transform: translateY(1px); }
+  .controls button:active{ transform: translateY(1px); background: rgba(85,224,255,.18); }
   .controls button.active{
     background: rgba(85,224,255,.22);
     color:#eaf9ff;
-    border-color: var(--accent);
-    box-shadow: 0 0 22px rgba(85,224,255,.45);
+    border-color:var(--accent);
+    box-shadow: 0 0 14px rgba(85,224,255,.35);
   }
   .controls button:disabled{ opacity:.35; cursor:not-allowed; }
   .controls button.danger{ border-color: rgba(255,59,59,.45); color:#ff9a9a; }
-  .controls button.danger:hover:not(:disabled){
-    background: rgba(255,59,59,.18);
-    box-shadow: 0 0 20px rgba(255,59,59,.4);
-    border-color: var(--red); color:#ffd0d0;
-  }
-  .controls button.photo{
-    border-color: rgba(255,215,0,.45);
-    color:#ffe07a;
-  }
-  .controls button.photo:hover:not(:disabled){
-    background: rgba(255,215,0,.18);
-    box-shadow: 0 0 20px rgba(255,215,0,.4);
-    border-color: #ffd700;
-    color:#fff4c2;
-  }
+  .controls button.photo{ border-color: rgba(255,215,0,.45); color:#ffe07a; }
 
-  /* ---------- TOAST ---------- */
   #toast{
-    position:absolute; left:50%; bottom:96px;
+    position:absolute; left:50%; bottom:70px;
     transform: translateX(-50%) translateY(8px);
     background: rgba(4,20,28,.92);
     border:1px solid var(--accent-dim);
     color:#c9f2ff;
-    font-size:10px; letter-spacing:.14em; text-transform:uppercase;
-    padding:9px 16px;
-    opacity:0; pointer-events:none;
+    font-size:9px; letter-spacing:.12em; text-transform:uppercase;
+    padding:7px 14px; opacity:0; pointer-events:none;
     transition: opacity .3s ease, transform .3s ease;
-    z-index:14;
-    max-width:90vw; text-align:center;
+    z-index:14; max-width:90vw; text-align:center; border-radius:4px;
   }
   #toast.show{ opacity:1; transform: translateX(-50%) translateY(0); }
 
-  /* ---------- DISCLAIMER ---------- */
+  #hud-hint{
+    position:absolute; bottom:66px; left:50%;
+    transform:translateX(-50%);
+    font-size:8px; letter-spacing:.18em;
+    color:rgba(85,224,255,0.55);
+    opacity:0; transition:opacity .4s ease;
+    pointer-events:none; z-index:11;
+    padding:4px 10px;
+    background: rgba(4,16,22,.6);
+    border-radius:20px;
+    border:1px solid rgba(85,224,255,.15);
+  }
+  body.hud-hidden #hud-hint{ opacity:1; }
+
   .disclaimer{
-    position:absolute; left:18px; bottom:20px;
-    font-size:8px; letter-spacing:.16em;
-    opacity:.38; z-index:11; pointer-events:none;
-    max-width:42vw; line-height:1.6;
+    position:absolute; left:10px; bottom:12px;
+    font-size:6.5px; letter-spacing:.12em;
+    opacity:.35; z-index:11; pointer-events:none;
+    max-width:30vw; line-height:1.5;
   }
 
-  /* ---------- BOOT ---------- */
   #boot{
     position:absolute; inset:0; z-index:30;
     display:flex; align-items:center; justify-content:center;
     background: radial-gradient(circle at 50% 45%, #04141c 0%, #000 70%);
-    transition: opacity .5s ease, visibility .5s;
-    padding:20px;
+    transition: opacity .5s ease, visibility .5s; padding:20px;
   }
   #boot.hidden{ opacity:0; visibility:hidden; pointer-events:none; }
-
   .boot-box{
-    width: min(560px, 100%);
+    width: min(460px, 100%);
     border:1px solid var(--accent-dim);
     background: rgba(3,14,20,.75);
-    padding:30px 26px; text-align:center;
-    box-shadow: 0 0 70px rgba(85,224,255,.10), inset 0 0 60px rgba(85,224,255,.03);
+    padding:26px 22px; text-align:center;
+    box-shadow: 0 0 60px rgba(85,224,255,.10);
     position:relative;
   }
   .boot-box::before, .boot-box::after{
-    content:""; position:absolute; width:22px; height:22px;
+    content:""; position:absolute; width:18px; height:18px;
   }
-  .boot-box::before{ top:-1px; left:-1px; border-top:2px solid var(--accent); border-left:2px solid var(--accent); }
-  .boot-box::after{ bottom:-1px; right:-1px; border-bottom:2px solid var(--accent); border-right:2px solid var(--accent); }
-
+  .boot-box::before{ top:-1px; left:-1px;
+    border-top:2px solid var(--accent); border-left:2px solid var(--accent); }
+  .boot-box::after{ bottom:-1px; right:-1px;
+    border-bottom:2px solid var(--accent); border-right:2px solid var(--accent); }
   .boot-logo{
-    font-size:38px; letter-spacing:.34em; color:#eaf9ff;
-    text-shadow: 0 0 26px rgba(85,224,255,.85), 0 0 60px rgba(85,224,255,.35);
-    margin-bottom:6px;
+    font-size:30px; letter-spacing:.30em; color:#eaf9ff;
+    text-shadow: 0 0 22px rgba(85,224,255,.85);
+    margin-bottom:4px;
   }
-  .boot-sub{ font-size:10px; letter-spacing:.22em; opacity:.6; margin-bottom:22px; }
-
+  .boot-sub{ font-size:9px; letter-spacing:.20em; opacity:.6; margin-bottom:18px; }
   .boot-lines{
-    text-align:left; font-size:10px; letter-spacing:.1em;
-    opacity:.72; margin-bottom:22px; line-height:1.9;
+    text-align:left; font-size:9px; letter-spacing:.08em;
+    opacity:.72; margin-bottom:18px; line-height:1.8;
   }
   .boot-lines .ok{ color:#55e0ff; float:right; opacity:.9; }
-
   #bootStatus{
-    font-size:10px; letter-spacing:.16em; text-transform:uppercase;
-    opacity:.8; margin-bottom:14px; min-height:14px;
+    font-size:9px; letter-spacing:.14em; text-transform:uppercase;
+    opacity:.8; margin-bottom:12px; min-height:12px;
   }
-
   #startBtn{
     font-family:inherit;
-    font-size:13px; letter-spacing:.22em; text-transform:uppercase;
-    color:#001318;
-    background: var(--accent);
-    border:none;
-    padding:14px 32px; cursor:pointer;
-    transition: all .2s ease;
-    box-shadow: 0 0 26px rgba(85,224,255,.45);
-    width:100%;
-  }
-  #startBtn:hover{
-    background:#a3edff;
-    box-shadow: 0 0 50px rgba(85,224,255,.85);
-    letter-spacing:.3em;
+    font-size:12px; letter-spacing:.20em; text-transform:uppercase;
+    color:#001318; background: var(--accent); border:none;
+    padding:12px 26px; cursor:pointer;
+    transition: all .2s ease; width:100%;
+    box-shadow: 0 0 22px rgba(85,224,255,.45);
+    border-radius:4px;
   }
   #startBtn:disabled{ opacity:.4; cursor:wait; }
-
-  .hint{ font-size:9px; letter-spacing:.14em; opacity:.42; margin-top:16px; line-height:1.7; }
-
+  .hint{ font-size:8px; letter-spacing:.12em;
+    opacity:.42; margin-top:12px; line-height:1.6; }
   #bootError{
-    margin-top:14px; font-size:10px; color:#ff9a9a;
-    letter-spacing:.08em; line-height:1.7;
+    margin-top:12px; font-size:9px; color:#ff9a9a;
+    letter-spacing:.06em; line-height:1.6;
     display:none; text-align:left;
   }
   #bootError.show{ display:block; }
 
-  /* ---------- LOW-POWER MODE ---------- */
-  body.low-power .scanlines{ animation: none; opacity:.5; }
-  body.low-power .flicker{ animation: none; opacity:.03; }
-  body.low-power .scanlines{ background-size: 100% 4px; }
+  body.low-power .scanlines{ animation:none; opacity:.4; }
+  body.low-power .flicker{ animation:none; opacity:.03; }
 
-  /* ---------- RESPONSIVE ---------- */
-  @media (max-width: 680px){
-    .hud-top{ padding:10px; }
-    .hud-bottom{ bottom:58px; padding:0 10px; }
-    .panel{ padding:7px 9px; }
-    .kv{ gap:10px; font-size:9px; }
-    .brand{ font-size:11px; letter-spacing:.18em; }
-    .brand .dim{ display:none; }
-    .clock{ font-size:15px; }
-    .controls{ bottom:10px; gap:6px; }
-    .controls button{ padding:8px 9px; font-size:9px; letter-spacing:.08em; }
-    .boot-logo{ font-size:26px; letter-spacing:.22em; }
-    .disclaimer{ display:none; }
-    .activity-panel{
-      top:78px; right:10px;
-      width:170px;
-      padding:6px 8px;
-    }
-    .act-item{ font-size:8px; }
-    .zoom-btn{ width:26px; height:26px; font-size:16px; }
-  }
   @media (max-width: 420px){
-    .hud-bottom .panel.right{ display:none; }
-    .activity-panel{ display:none; }
+    .controls button{ padding:5px 6px; font-size:7px; }
+    .activity-panel{ width:120px; }
+    .clock{ font-size:12px; }
   }
 </style>
 </head>
 <body>
 
 <div id="app">
-
   <div id="stage">
     <video id="video" autoplay muted playsinline></video>
     <canvas id="overlay"></canvas>
@@ -449,13 +342,11 @@
   </div>
 
   <div id="hud">
-
     <div class="hud-top">
       <div class="panel">
-        <div class="brand">SPECTRE <span class="dim">// FACIAL RECON</span></div>
+        <div class="brand">SPECTRE</div>
         <div class="sub"><span class="dot" id="camDot"></span><span id="camStatus">PERMISSION REQUIRED</span></div>
       </div>
-
       <div class="panel right">
         <div class="clock" id="clock">--:--:--</div>
         <div class="sub"><span id="modelStatus">MODEL: IDLE</span></div>
@@ -463,9 +354,9 @@
     </div>
 
     <div class="activity-panel">
-      <div class="act-head">// ACTIVITY LOG</div>
+      <div class="act-head">// LOG</div>
       <div class="act-body" id="actBody">
-        <div class="act-empty">— NO EVENTS —</div>
+        <div class="act-empty">— EMPTY —</div>
       </div>
     </div>
 
@@ -474,7 +365,7 @@
         <div class="kv"><span>FPS</span><b id="vFps">0</b></div>
         <div class="kv"><span>RES</span><b id="vRes">—</b></div>
         <div class="kv"><span>FACES</span><b id="vFaces">0</b></div>
-        <div class="kv"><span>AVG CONF</span><b id="vConf">0%</b></div>
+        <div class="kv"><span>CONF</span><b id="vConf">0%</b></div>
         <div class="kv"><span>CAM</span><b id="vCam">BACK</b></div>
       </div>
 
@@ -485,7 +376,7 @@
         <div class="thresh-row">
           <input type="range" id="thresholdSlider" min="0.2" max="0.9" step="0.05" value="0.5" aria-label="Detection confidence threshold">
         </div>
-        <div class="kv" style="margin-top:6px;"><span>ZOOM</span><b id="vZoom">1.0×</b></div>
+        <div class="kv" style="margin-top:4px;"><span>ZOOM</span><b id="vZoom">1.0×</b></div>
         <div class="zoom-row">
           <button class="zoom-btn" data-act="zoom-out" aria-label="Zoom out">−</button>
           <input type="range" id="zoomSlider" min="1" max="3" step="0.1" value="1" aria-label="Zoom level">
@@ -494,9 +385,7 @@
       </div>
     </div>
 
-    <div class="disclaimer">
-      DETECTION ONLY · NO IDENTITY · NO RECOGNITION · PROCESSED LOCALLY
-    </div>
+    <div class="disclaimer">DETECTION ONLY · NO IDENTITY · LOCAL ONLY</div>
 
     <div class="controls">
       <button data-act="start" id="btnStart" disabled>▶ Start</button>
@@ -504,34 +393,28 @@
       <button data-act="photo" class="photo" id="btnPhoto" disabled>◉ Photo</button>
       <button data-act="boxes" class="active">▦ Boxes</button>
       <button data-act="mirror">⇄ Mirror</button>
-      <button data-act="switch" id="btnSwitch" disabled>↔ CAM</button>
+      <button data-act="switch" id="btnSwitch" disabled>↔ Cam</button>
       <button data-act="sound" class="active">♪ Sound</button>
-      <button data-act="fullscreen">⛶ Fullscreen</button>
+      <button data-act="fullscreen">⛶ Full</button>
       <button data-act="reset">↺ Reset</button>
     </div>
 
+    <div id="hud-hint">TAP TO SHOW HUD</div>
     <div id="toast"></div>
   </div>
 
   <div id="boot">
     <div class="boot-box">
       <div class="boot-logo">SPECTRE</div>
-      <div class="boot-sub">FACIAL RECONNAISSANCE // v5.3</div>
-
+      <div class="boot-sub">FACIAL RECON // PHONE EDITION</div>
       <div class="boot-lines">
         <div>▸ OPTICAL SENSOR <span class="ok" id="bootCam">STANDBY</span></div>
         <div>▸ FACE DETECTOR <span class="ok" id="bootModel">STANDBY</span></div>
         <div>▸ TRACKING ENGINE <span class="ok" id="bootTrack">STANDBY</span></div>
       </div>
-
       <div id="bootStatus">READY TO INITIALIZE</div>
-
       <button id="startBtn">▶ Start Camera</button>
-      <p class="hint">
-        Rear camera by default · Switch anytime with the CAM button<br>
-        Requires HTTPS or localhost · No data is uploaded or stored
-      </p>
-
+      <p class="hint">Rear camera by default · Tap video to hide/show HUD</p>
       <div id="bootError"></div>
     </div>
   </div>
@@ -541,658 +424,310 @@
 (function () {
   'use strict';
 
-  /* =========================================================
-     ELEMENTS
-     ========================================================= */
   const $ = (id) => document.getElementById(id);
+  const stage = $('stage'), video = $('video'), overlay = $('overlay'), ctx = overlay.getContext('2d');
+  const flashEl = $('flash'), boot = $('boot'), startBtn = $('startBtn');
+  const bootError = $('bootError'), bootStatus = $('bootStatus');
+  const bootCam = $('bootCam'), bootModel = $('bootModel'), bootTrack = $('bootTrack');
+  const toastEl = $('toast'), camDot = $('camDot'), camStatus = $('camStatus');
+  const modelStatus = $('modelStatus'), actBody = $('actBody');
+  const btnStart = $('btnStart'), btnStop = $('btnStop'), btnPhoto = $('btnPhoto'), btnSwitch = $('btnSwitch');
+  const zoomSlider = $('zoomSlider'), threshSlider = $('thresholdSlider');
+  const mirrorBtn = document.querySelector('[data-act="mirror"]');
 
-  const stage       = $('stage');
-  const video       = $('video');
-  const overlay     = $('overlay');
-  const ctx         = overlay.getContext('2d');
-  const flashEl     = $('flash');
-  const boot        = $('boot');
-  const startBtn    = $('startBtn');
-  const bootError   = $('bootError');
-  const bootStatus  = $('bootStatus');
-  const bootCam     = $('bootCam');
-  const bootModel   = $('bootModel');
-  const bootTrack   = $('bootTrack');
-  const toastEl     = $('toast');
-  const camDot      = $('camDot');
-  const camStatus   = $('camStatus');
-  const modelStatus = $('modelStatus');
-  const actBody     = $('actBody');
-  const btnStart    = $('btnStart');
-  const btnStop     = $('btnStop');
-  const btnPhoto    = $('btnPhoto');
-  const btnSwitch   = $('btnSwitch');
-  const zoomSlider  = $('zoomSlider');
-  const threshSlider = $('thresholdSlider');
-  const mirrorBtn   = document.querySelector('[data-act="mirror"]');
-
-  /* =========================================================
-     MODEL RESOURCES
-     ========================================================= */
   const BUNDLE_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
   const WASM_URL   = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
   const MODEL_URL  = 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
 
-  /* =========================================================
-     LOW-POWER DETECTION
-     ========================================================= */
   const isMobileUA = /Mobi|Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-  const isNarrow   = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
+  const isNarrow = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
   const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cores = navigator.hardwareConcurrency || 4;
   const LOW_POWER = isMobileUA || isNarrow || prefersReducedMotion || cores <= 2;
-
   if (LOW_POWER) document.body.classList.add('low-power');
 
-  /* =========================================================
-     STATE
-     ========================================================= */
-  let W = 0, H = 0, DPR = 1;
+  let W=0, H=0, DPR=1;
+  let stream=null, running=false, rafId=null, detecting=false;
+  let detector=null, modelLoaded=false, modelError=null;
+  let currentFacing='environment';
+  let mirrorOn=false, boxesOn=true, soundOn=true, currentThreshold=0.5;
+  let zoomLevel=1.0, zoomMin=1.0, zoomMax=3.0, zoomStep=0.1;
+  let usingNativeZoom=false, videoTrack=null;
+  let lastVideoTime=-1, lastDetectTime=0, lastDetectMs=0;
+  let fps=0, frameCount=0, fpsTimer=performance.now();
+  let tracks=[], nextTrackId=1;
+  let scanPos=0, lastHud=0, lastRenderTime=0;
+  let events=[], photoBusy=false, switchingCamera=false;
 
-  let stream = null;
-  let running = false;
-  let rafId = null;
-  let detecting = false;
+  const clamp = (v,a,b) => Math.min(b, Math.max(a,v));
 
-  let detector = null;
-  let modelLoaded = false;
-  let modelError = null;
-
-  // Which camera we are currently using: 'environment' (back) or 'user' (front)
-  let currentFacing = 'environment';
-
-  let mirrorOn = false;         // back camera default = no mirror
-  let boxesOn = true;
-  let soundOn = true;
-  let currentThreshold = 0.5;
-
-  // Zoom state
-  let zoomLevel = 1.0;
-  let zoomMin = 1.0;
-  let zoomMax = 3.0;
-  let zoomStep = 0.1;
-  let usingNativeZoom = false;
-  let videoTrack = null;
-
-  let lastVideoTime = -1;
-  let lastDetectTime = 0;
-  let lastDetectMs = 0;
-
-  let fps = 0;
-  let frameCount = 0;
-  let fpsTimer = performance.now();
-
-  let tracks = [];
-  let nextTrackId = 1;
-
-  let scanPos = 0;
-  let lastHud = 0;
-  let lastRenderTime = 0;
-
-  let events = [];
-
-  let photoBusy = false;
-  let switchingCamera = false;
-
-  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-
-  /* =========================================================
-     SOUND LIBRARY (all synthesised, zero assets)
-     ========================================================= */
+  /* ---- AUDIO ---- */
   let audioCtx = null;
-
-  function ensureAudio() {
+  function ensureAudio(){
     if (audioCtx) return true;
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) { audioCtx = new AC(); return true; }
-    } catch (e) { /* ignore */ }
+    } catch(e){}
     return false;
   }
-
-  function tone(freq, dur, vol, type, when, force) {
+  function tone(freq,dur,vol,type,when,force){
     if (!force && !soundOn) return;
     if (!ensureAudio()) return;
-    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
     try {
-      const t = audioCtx.currentTime + (when || 0);
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-
+      const t = audioCtx.currentTime + (when||0);
+      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
       osc.type = type || 'sine';
       osc.frequency.setValueAtTime(freq, t);
-
       gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(vol, t + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-
-      osc.start(t);
-      osc.stop(t + dur + 0.03);
-    } catch (e) { /* ignore */ }
+      gain.gain.exponentialRampToValueAtTime(vol, t+0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(t); osc.stop(t+dur+0.03);
+    } catch(e){}
   }
-
-  function sweep(fStart, fEnd, dur, vol, type) {
-    if (!soundOn) return;
-    if (!ensureAudio()) return;
-    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-
-    try {
-      const t = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-
-      osc.type = type || 'sine';
-      osc.frequency.setValueAtTime(fStart, t);
-      osc.frequency.exponentialRampToValueAtTime(Math.max(20, fEnd), t + dur);
-
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(vol, t + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-
-      osc.start(t);
-      osc.stop(t + dur + 0.03);
-    } catch (e) { /* ignore */ }
-  }
-
   const sfx = {
-    start() {
-      tone(392, 0.09, 0.028, 'sine', 0.00);
-      tone(523, 0.09, 0.028, 'sine', 0.09);
-      tone(659, 0.15, 0.032, 'sine', 0.18);
-    },
-    stop() {
-      tone(659, 0.09, 0.028, 'sine', 0.00);
-      tone(523, 0.09, 0.028, 'sine', 0.09);
-      tone(392, 0.16, 0.028, 'sine', 0.18);
-    },
-    face() {
-      tone(880, 0.05, 0.028, 'sine', 0.00);
-      tone(1320, 0.09, 0.032, 'sine', 0.06);
-    },
-    lost() {
-      tone(880, 0.05, 0.026, 'sine', 0.00);
-      tone(587, 0.10, 0.026, 'sine', 0.06);
-    },
-    lock() {
-      tone(1047, 0.06, 0.032, 'sine', 0.00);
-      tone(1319, 0.06, 0.032, 'sine', 0.07);
-      tone(1568, 0.14, 0.032, 'sine', 0.14);
-    },
-    cameraSwitch() {
-      // short mechanical "flip" sound
-      tone(1400, 0.030, 0.026, 'square', 0.000);
-      tone(1800, 0.025, 0.024, 'square', 0.040);
-      tone(900,  0.060, 0.020, 'sine',   0.075);
-    },
-    toggleOn()  { tone(880, 0.05, 0.020, 'sine'); },
-    toggleOff() { tone(660, 0.05, 0.020, 'sine'); },
-    click() { tone(1400, 0.025, 0.015, 'square'); },
-    reset() {
-      tone(1318, 0.05, 0.022, 'sine', 0.00);
-      tone(1760, 0.07, 0.022, 'sine', 0.055);
-    },
-    error() {
-      tone(220, 0.15, 0.028, 'square', 0.00);
-      tone(165, 0.20, 0.028, 'square', 0.15);
-    },
-    shutter() {
-      tone(2400, 0.015, 0.030, 'square', 0.000);
-      tone(1800, 0.020, 0.028, 'square', 0.018);
-      tone(2900, 0.015, 0.026, 'square', 0.045);
-      tone(900,  0.050, 0.018, 'sine',   0.070);
-    },
-    zoomStep() { tone(1200, 0.020, 0.018, 'sine'); }
+    start(){ tone(392,0.09,0.028,'sine',0); tone(523,0.09,0.028,'sine',0.09); tone(659,0.15,0.032,'sine',0.18); },
+    stop(){ tone(659,0.09,0.028,'sine',0); tone(523,0.09,0.028,'sine',0.09); tone(392,0.16,0.028,'sine',0.18); },
+    face(){ tone(880,0.05,0.028,'sine',0); tone(1320,0.09,0.032,'sine',0.06); },
+    lost(){ tone(880,0.05,0.026,'sine',0); tone(587,0.10,0.026,'sine',0.06); },
+    lock(){ tone(1047,0.06,0.032,'sine',0); tone(1319,0.06,0.032,'sine',0.07); tone(1568,0.14,0.032,'sine',0.14); },
+    cameraSwitch(){ tone(1400,0.030,0.026,'square',0); tone(1800,0.025,0.024,'square',0.04); tone(900,0.060,0.020,'sine',0.075); },
+    toggleOn(){ tone(880,0.05,0.020,'sine'); },
+    toggleOff(){ tone(660,0.05,0.020,'sine'); },
+    click(){ tone(1400,0.025,0.015,'square'); },
+    reset(){ tone(1318,0.05,0.022,'sine',0); tone(1760,0.07,0.022,'sine',0.055); },
+    error(){ tone(220,0.15,0.028,'square',0); tone(165,0.20,0.028,'square',0.15); },
+    shutter(){ tone(2400,0.015,0.030,'square',0); tone(1800,0.020,0.028,'square',0.018); tone(2900,0.015,0.026,'square',0.045); tone(900,0.050,0.018,'sine',0.07); },
+    zoomStep(){ tone(1200,0.020,0.018,'sine'); }
   };
 
-  /* =========================================================
-     TOAST
-     ========================================================= */
   let toastTimer = null;
-  function toast(msg, ms) {
+  function toast(msg, ms){
     toastEl.textContent = msg;
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove('show'), ms || 2600);
+    toastTimer = setTimeout(()=>toastEl.classList.remove('show'), ms||2400);
   }
 
-  /* =========================================================
-     COORDINATE MAPPING
-     =========================================================
-     Video native pixels → on-screen canvas pixels.
-     Applies: object-fit cover, digital zoom, mirror — same chain
-     as the CSS transform on #video.
-     ========================================================= */
-  function getDigitalZoom() {
-    return usingNativeZoom ? 1 : zoomLevel;
-  }
-
-  function applyVideoTransform() {
-    const S = getDigitalZoom();
-    const m = mirrorOn ? -1 : 1;
-    video.style.transform = 'scaleX(' + m + ') scale(' + S + ')';
-  }
-
-  function videoToCanvas(vx, vy) {
-    if (!video.videoWidth || !video.videoHeight) return { x: 0, y: 0 };
-
-    const vw = video.videoWidth, vh = video.videoHeight;
-    const coverScale = Math.max(W / vw, H / vh);
-    const ox = (W - vw * coverScale) / 2;
-    const oy = (H - vh * coverScale) / 2;
-
-    // 1. object-fit cover
-    const rx = ox + vx * coverScale;
-    const ry = oy + vy * coverScale;
-
-    // 2. transform around centre
-    const cx = W / 2, cy = H / 2;
-    let u = rx - cx;
-    let v = ry - cy;
-
-    const S = getDigitalZoom();
-    u *= S; v *= S;
-
-    const m = mirrorOn ? -1 : 1;
-    return { x: cx + m * u, y: cy + v };
-  }
-
-  /* =========================================================
-     CANVAS SIZING
-     ========================================================= */
-  function resize() {
-    const r = stage.getBoundingClientRect();
-    DPR = Math.min(window.devicePixelRatio || 1, LOW_POWER ? 1 : 2);
-    W = Math.max(1, r.width);
-    H = Math.max(1, r.height);
-
-    overlay.width  = Math.round(W * DPR);
-    overlay.height = Math.round(H * DPR);
-    overlay.style.width  = W + 'px';
-    overlay.style.height = H + 'px';
-
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    applyVideoTransform();
-  }
-
-  let resizeTimer = null;
-  function scheduleResize() {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(resize, 120);
-  }
-  window.addEventListener('resize', scheduleResize);
-  window.addEventListener('orientationchange', () => setTimeout(resize, 300));
-
-  /* =========================================================
-     ACTIVITY LOG
-     ========================================================= */
-  function addEvent(text) {
+  function addEvent(text){
     const d = new Date();
-    const t = String(d.getHours()).padStart(2, '0') + ':' +
-              String(d.getMinutes()).padStart(2, '0') + ':' +
-              String(d.getSeconds()).padStart(2, '0');
-    events.unshift({ time: t, text: text });
-    if (events.length > 5) events.pop();
+    const t = String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0');
+    events.unshift({time:t, text});
+    if (events.length > 4) events.pop();
     renderEvents();
   }
-
-  function renderEvents() {
-    if (events.length === 0) {
-      actBody.innerHTML = '<div class="act-empty">— NO EVENTS —</div>';
+  function renderEvents(){
+    if (!events.length){
+      actBody.innerHTML = '<div class="act-empty">— EMPTY —</div>';
       return;
     }
-    actBody.innerHTML = events.map(function (e) {
-      return '<div class="act-item"><span class="act-time">' + e.time +
-             '</span><span class="act-text">' + e.text + '</span></div>';
-    }).join('');
+    actBody.innerHTML = events.map(e =>
+      '<div class="act-item"><span class="act-time">'+e.time+'</span><span class="act-text">'+e.text+'</span></div>'
+    ).join('');
   }
 
-  /* =========================================================
-     STATUS SETTERS
-     ========================================================= */
-  function setCamStatus(state, text) {
-    camDot.classList.remove('active', 'stopped');
-    if (state === 'active') camDot.classList.add('active');
-    else if (state === 'stopped') camDot.classList.add('stopped');
+  function setCamStatus(state, text){
+    camDot.classList.remove('active','stopped');
+    if (state==='active') camDot.classList.add('active');
+    else if (state==='stopped') camDot.classList.add('stopped');
     camStatus.textContent = text;
   }
+  function setModelStatus(text){ modelStatus.textContent = 'MODEL: ' + text; }
 
-  function setModelStatus(text) {
-    modelStatus.textContent = 'MODEL: ' + text;
+  function getDigitalZoom(){ return usingNativeZoom ? 1 : zoomLevel; }
+  function applyVideoTransform(){
+    const S = getDigitalZoom(), m = mirrorOn ? -1 : 1;
+    video.style.transform = 'scaleX('+m+') scale('+S+')';
+  }
+  function videoToCanvas(vx, vy){
+    if (!video.videoWidth || !video.videoHeight) return {x:0,y:0};
+    const vw = video.videoWidth, vh = video.videoHeight;
+    const coverScale = Math.max(W/vw, H/vh);
+    const ox = (W - vw*coverScale)/2, oy = (H - vh*coverScale)/2;
+    const rx = ox + vx*coverScale, ry = oy + vy*coverScale;
+    const cx = W/2, cy = H/2;
+    let u = rx-cx, v = ry-cy;
+    const S = getDigitalZoom(); u*=S; v*=S;
+    const m = mirrorOn ? -1 : 1;
+    return {x: cx + m*u, y: cy + v};
   }
 
-  /* =========================================================
-     MIRROR / FACING HELPERS
-     ========================================================= */
-  function applyMirrorForFacing(facing) {
-    // Front camera → mirror ON (selfie convention). Back → mirror OFF.
-    mirrorOn = (facing === 'user');
-    mirrorBtn.classList.toggle('active', mirrorOn);
+  function resize(){
+    const r = stage.getBoundingClientRect();
+    DPR = Math.min(window.devicePixelRatio||1, LOW_POWER ? 1 : 2);
+    W = Math.max(1, r.width); H = Math.max(1, r.height);
+    overlay.width = Math.round(W*DPR);
+    overlay.height = Math.round(H*DPR);
+    overlay.style.width = W+'px';
+    overlay.style.height = H+'px';
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+    applyVideoTransform();
   }
+  let resizeTimer=null;
+  function scheduleResize(){ clearTimeout(resizeTimer); resizeTimer=setTimeout(resize,120); }
+  window.addEventListener('resize', scheduleResize);
+  window.addEventListener('orientationchange', ()=>setTimeout(resize,300));
 
-  function updateCameraHUD() {
-    $('vCam').textContent = currentFacing === 'user' ? 'FRONT' : 'BACK';
-  }
-
-  /* =========================================================
-     MODEL LOADING
-     ========================================================= */
-  async function loadModel() {
+  async function loadModel(){
     if (modelLoaded) return;
-
-    setModelStatus('LOADING');
-    bootModel.textContent = 'LOADING…';
-    bootStatus.textContent = 'LOADING FACE DETECTOR…';
-
+    setModelStatus('LOADING'); bootModel.textContent='LOADING…';
+    bootStatus.textContent='LOADING FACE DETECTOR…';
     let mod;
-    try {
-      mod = await import(BUNDLE_URL);
-    } catch (err) {
-      modelError = 'AI library failed to load — check your internet connection / CDN access.';
-      throw new Error(modelError);
-    }
-
-    const FaceDetector = mod.FaceDetector;
-    const FilesetResolver = mod.FilesetResolver;
-
+    try { mod = await import(BUNDLE_URL); }
+    catch(e){ modelError='AI library failed to load — check connection.'; throw new Error(modelError); }
     let fileset;
-    try {
-      fileset = await FilesetResolver.forVisionTasks(WASM_URL);
-    } catch (err) {
-      modelError = 'WASM runtime failed to load from CDN.';
-      throw new Error(modelError);
+    try { fileset = await mod.FilesetResolver.forVisionTasks(WASM_URL); }
+    catch(e){ modelError='WASM runtime failed to load from CDN.'; throw new Error(modelError); }
+    bootStatus.textContent='LOADING MODEL WEIGHTS…';
+    const options = { baseOptions:{ modelAssetPath:MODEL_URL, delegate:'GPU' }, runningMode:'VIDEO', minDetectionConfidence:0.1 };
+    try { detector = await mod.FaceDetector.createFromOptions(fileset, options); }
+    catch(gpuErr){
+      try { options.baseOptions.delegate='CPU'; detector = await mod.FaceDetector.createFromOptions(fileset, options); }
+      catch(cpuErr){ modelError='Face detector failed to initialize.'; throw new Error(modelError); }
     }
-
-    bootStatus.textContent = 'LOADING MODEL WEIGHTS…';
-
-    const options = {
-      baseOptions: {
-        modelAssetPath: MODEL_URL,
-        delegate: 'GPU'
-      },
-      runningMode: 'VIDEO',
-      minDetectionConfidence: 0.1
-    };
-
-    try {
-      detector = await FaceDetector.createFromOptions(fileset, options);
-    } catch (gpuErr) {
-      try {
-        options.baseOptions.delegate = 'CPU';
-        detector = await FaceDetector.createFromOptions(fileset, options);
-      } catch (cpuErr) {
-        modelError = 'Face detector model failed to initialize.';
-        throw new Error(modelError);
-      }
-    }
-
-    modelLoaded = true;
-    modelError = null;
-    setModelStatus('READY');
-    bootModel.textContent = 'READY';
+    modelLoaded=true; modelError=null; setModelStatus('READY'); bootModel.textContent='READY';
   }
 
-  /* =========================================================
-     ZOOM SETUP
-     ========================================================= */
-  async function setupZoom() {
+  async function setupZoom(){
     if (!stream) return;
-
     const vTracks = stream.getVideoTracks();
     if (!vTracks.length) return;
     videoTrack = vTracks[0];
-
-    let caps = null;
-    try {
-      caps = videoTrack.getCapabilities ? videoTrack.getCapabilities() : null;
-    } catch (e) { caps = null; }
-
-    if (caps && caps.zoom && typeof caps.zoom.max === 'number' && caps.zoom.max > 1.05) {
-      usingNativeZoom = true;
-      zoomMin = caps.zoom.min || 1;
-      zoomMax = Math.min(caps.zoom.max, 8);
-      zoomStep = 0.1;
+    let caps=null;
+    try { caps = videoTrack.getCapabilities ? videoTrack.getCapabilities() : null; } catch(e){}
+    if (caps && caps.zoom && caps.zoom.max > 1.05){
+      usingNativeZoom=true;
+      zoomMin = caps.zoom.min||1; zoomMax = Math.min(caps.zoom.max,8); zoomStep=0.1;
       zoomLevel = zoomMin;
-
-      try {
-        await videoTrack.applyConstraints({ advanced: [{ zoom: zoomLevel }] });
-      } catch (e) { /* ignore */ }
-
-      console.log('[SPECTRE] Native zoom available:', caps.zoom);
+      try { await videoTrack.applyConstraints({ advanced:[{ zoom:zoomLevel }] }); } catch(e){}
     } else {
-      usingNativeZoom = false;
-      zoomMin = 1;
-      zoomMax = 3;
-      zoomStep = 0.1;
-      zoomLevel = 1;
-      console.log('[SPECTRE] Using digital zoom');
+      usingNativeZoom=false; zoomMin=1; zoomMax=3; zoomStep=0.1; zoomLevel=1;
     }
-
-    zoomSlider.min  = zoomMin;
-    zoomSlider.max  = zoomMax;
-    zoomSlider.step = zoomStep;
-    zoomSlider.value = zoomLevel;
-
-    applyVideoTransform();
-    updateZoomUI();
+    zoomSlider.min=zoomMin; zoomSlider.max=zoomMax; zoomSlider.step=zoomStep; zoomSlider.value=zoomLevel;
+    applyVideoTransform(); updateZoomUI();
   }
-
-  function setZoom(value) {
+  function setZoom(value){
     value = clamp(value, zoomMin, zoomMax);
-    if (Math.abs(value - zoomLevel) < 0.001) return;
-
-    const prev = zoomLevel;
-    zoomLevel = value;
-
-    if (usingNativeZoom && videoTrack) {
-      try {
-        videoTrack.applyConstraints({ advanced: [{ zoom: zoomLevel }] });
-      } catch (e) {
-        usingNativeZoom = false;
-        applyVideoTransform();
-      }
-    } else {
-      applyVideoTransform();
-    }
-
+    if (Math.abs(value-zoomLevel) < 0.001) return;
+    const prev = zoomLevel; zoomLevel = value;
+    if (usingNativeZoom && videoTrack){
+      try { videoTrack.applyConstraints({ advanced:[{ zoom:zoomLevel }] }); }
+      catch(e){ usingNativeZoom=false; applyVideoTransform(); }
+    } else { applyVideoTransform(); }
     updateZoomUI();
-
-    if (Math.abs(zoomLevel - prev) > 0.05) sfx.zoomStep();
+    if (Math.abs(zoomLevel-prev) > 0.05) sfx.zoomStep();
+  }
+  function zoomIn(){ setZoom(zoomLevel+zoomStep); }
+  function zoomOut(){ setZoom(zoomLevel-zoomStep); }
+  function updateZoomUI(){
+    $('vZoom').textContent = zoomLevel.toFixed(1)+'×';
+    if (Math.abs(parseFloat(zoomSlider.value)-zoomLevel) > 0.01) zoomSlider.value = zoomLevel;
   }
 
-  function zoomIn()  { setZoom(zoomLevel + zoomStep); }
-  function zoomOut() { setZoom(zoomLevel - zoomStep); }
-
-  function updateZoomUI() {
-    $('vZoom').textContent = zoomLevel.toFixed(1) + '×';
-    if (Math.abs(parseFloat(zoomSlider.value) - zoomLevel) > 0.01) {
-      zoomSlider.value = zoomLevel;
-    }
-  }
-
-  /* =========================================================
-     CAMERA — OPEN STREAM BY FACING MODE
-     =========================================================
-     Tries exact facingMode first (reliable on phones), falls back
-     to ideal (works on desktop / single-camera laptops).
-     ========================================================= */
-  async function openCameraByFacing(facing, idealWidth, idealHeight) {
-    let s;
+  async function openCameraByFacing(facing, iw, ih){
     try {
-      s = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: { exact: facing },
-          width:  { ideal: idealWidth },
-          height: { ideal: idealHeight }
-        },
-        audio: false
+      const s = await navigator.mediaDevices.getUserMedia({
+        video:{ facingMode:{ exact: facing }, width:{ ideal:iw }, height:{ ideal:ih } },
+        audio:false
       });
-      return { stream: s, facing: facing };
-    } catch (exactErr) {
-      try {
-        s = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: facing,
-            width:  { ideal: idealWidth },
-            height: { ideal: idealHeight }
-          },
-          audio: false
-        });
-        return { stream: s, facing: facing };
-      } catch (idealErr) {
-        throw idealErr;
-      }
+      return { stream:s, facing };
+    } catch(exactErr){
+      const s = await navigator.mediaDevices.getUserMedia({
+        video:{ facingMode: facing, width:{ ideal:iw }, height:{ ideal:ih } },
+        audio:false
+      });
+      return { stream:s, facing };
     }
   }
 
-  /* =========================================================
-     START CAMERA (initial, defaults to BACK)
-     ========================================================= */
-  async function startCamera() {
+  async function startCamera(){
     if (stream) return;
-
-    setCamStatus('amber', 'REQUESTING PERMISSION…');
-    bootCam.textContent = 'REQUESTING…';
-
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      throw new Error('getUserMedia is unavailable. Serve this page over HTTPS or localhost.');
+    setCamStatus('amber','REQUESTING PERMISSION…');
+    bootCam.textContent='REQUESTING…';
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      throw new Error('getUserMedia unavailable. Use HTTPS or localhost.');
     }
-
-    const idealWidth  = LOW_POWER ? 640 : 1280;
-    const idealHeight = LOW_POWER ? 480 : 720;
-
+    const iw = LOW_POWER ? 640 : 1280, ih = LOW_POWER ? 480 : 720;
     let result = null;
-
-    // 1) Try the rear camera first (main use case on phones)
-    try {
-      result = await openCameraByFacing('environment', idealWidth, idealHeight);
-    } catch (err) {
-      // 2) Fall back to the front camera
-      try {
-        result = await openCameraByFacing('user', idealWidth, idealHeight);
-      } catch (err2) {
-        // 3) Last resort: any camera
+    try { result = await openCameraByFacing('environment', iw, ih); }
+    catch(e1){
+      try { result = await openCameraByFacing('user', iw, ih); }
+      catch(e2){
         try {
           const s = await navigator.mediaDevices.getUserMedia({
-            video: { width: { ideal: idealWidth }, height: { ideal: idealHeight } },
-            audio: false
+            video:{ width:{ideal:iw}, height:{ideal:ih} }, audio:false
           });
-          result = { stream: s, facing: 'environment' };
-        } catch (err3) {
-          const name = (err3 && err3.name) || 'Error';
-          if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-            throw new Error('Camera permission denied. Allow camera access and try again.');
-          }
-          if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-            throw new Error('No camera device found on this system.');
-          }
-          if (name === 'NotReadableError') {
-            throw new Error('Camera is busy or unreadable — another app may be using it.');
-          }
-          throw new Error('Camera access failed: ' + (err3 && err3.message ? err3.message : name));
+          result = { stream:s, facing:'environment' };
+        } catch(e3){
+          const name = (e3 && e3.name) || 'Error';
+          if (name==='NotAllowedError' || name==='PermissionDeniedError')
+            throw new Error('Camera permission denied.');
+          if (name==='NotFoundError' || name==='DevicesNotFoundError')
+            throw new Error('No camera device found.');
+          if (name==='NotReadableError')
+            throw new Error('Camera busy — another app may be using it.');
+          throw new Error('Camera access failed: ' + name);
         }
       }
     }
-
     stream = result.stream;
     currentFacing = result.facing;
     video.srcObject = stream;
-
-    try { await video.play(); } catch (e) { /* gesture provided */ }
-
-    if (!video.videoWidth) {
-      await new Promise(function (resolve) {
-        const onReady = function () {
-          video.removeEventListener('loadedmetadata', onReady);
-          resolve();
-        };
-        video.addEventListener('loadedmetadata', onReady);
-        setTimeout(resolve, 1500);
+    try { await video.play(); } catch(e){}
+    if (!video.videoWidth){
+      await new Promise(res=>{
+        const onReady=()=>{ video.removeEventListener('loadedmetadata',onReady); res(); };
+        video.addEventListener('loadedmetadata',onReady);
+        setTimeout(res,1500);
       });
     }
-
-    // Auto-mirror based on which camera we actually got
-    applyMirrorForFacing(currentFacing);
+    mirrorOn = (currentFacing === 'user');
+    mirrorBtn.classList.toggle('active', mirrorOn);
     updateCameraHUD();
-
     resize();
     await setupZoom();
     applyVideoTransform();
-
-    setCamStatus('active', 'CAMERA ACTIVE');
-    bootCam.textContent = 'ACTIVE';
+    setCamStatus('active','CAMERA ACTIVE');
+    bootCam.textContent='ACTIVE';
   }
 
-  /* =========================================================
-     CAMERA SWITCH (front ↔ back)
-     =========================================================
-     Gets the new stream FIRST (so a failed switch doesn't kill
-     the working camera), then swaps. This avoids a black screen
-     if the device only has one camera.
-     ========================================================= */
-  async function switchCamera() {
-    if (!stream || switchingCamera) return;
+  function updateCameraHUD(){ $('vCam').textContent = currentFacing==='user' ? 'FRONT' : 'BACK'; }
 
+  async function switchCamera(){
+    if (!stream || switchingCamera) return;
     switchingCamera = true;
     if (btnSwitch) btnSwitch.disabled = true;
-
-    const newFacing = currentFacing === 'environment' ? 'user' : 'environment';
-    const idealWidth  = LOW_POWER ? 640 : 1280;
-    const idealHeight = LOW_POWER ? 480 : 720;
-
+    const newFacing = currentFacing==='environment' ? 'user' : 'environment';
+    const iw = LOW_POWER ? 640 : 1280, ih = LOW_POWER ? 480 : 720;
     try {
-      // Acquire the new camera while the old one is still running
-      const result = await openCameraByFacing(newFacing, idealWidth, idealHeight);
-
-      // Success — now stop the old stream and swap
-      stream.getTracks().forEach(function (t) { t.stop(); });
+      const result = await openCameraByFacing(newFacing, iw, ih);
+      stream.getTracks().forEach(t=>t.stop());
       stream = result.stream;
       currentFacing = result.facing;
       video.srcObject = stream;
-
-      try { await video.play(); } catch (e) { /* ignore */ }
-
-      if (!video.videoWidth) {
-        await new Promise(function (resolve) {
-          const onReady = function () {
-            video.removeEventListener('loadedmetadata', onReady);
-            resolve();
-          };
-          video.addEventListener('loadedmetadata', onReady);
-          setTimeout(resolve, 1500);
+      try { await video.play(); } catch(e){}
+      if (!video.videoWidth){
+        await new Promise(res=>{
+          const onReady=()=>{ video.removeEventListener('loadedmetadata',onReady); res(); };
+          video.addEventListener('loadedmetadata',onReady);
+          setTimeout(res,1500);
         });
       }
-
-      // Auto-mirror + reset tracking + reset zoom for the new camera
-      applyMirrorForFacing(currentFacing);
+      mirrorOn = (currentFacing === 'user');
+      mirrorBtn.classList.toggle('active', mirrorOn);
       tracks = [];
-      zoomLevel = 1;
-      usingNativeZoom = false;
-      videoTrack = null;
-
+      zoomLevel = 1; usingNativeZoom = false; videoTrack = null;
       resize();
       await setupZoom();
       applyVideoTransform();
       updateCameraHUD();
-
       sfx.cameraSwitch();
-      toast('CAMERA: ' + (currentFacing === 'environment' ? 'BACK' : 'FRONT'), 1600);
-      addEvent('CAMERA → ' + (currentFacing === 'environment' ? 'BACK' : 'FRONT'));
-
-    } catch (err) {
-      console.warn('[SPECTRE] Camera switch failed:', err);
-      toast('NO OTHER CAMERA AVAILABLE', 2200);
+      toast('CAMERA: ' + (currentFacing==='environment' ? 'BACK' : 'FRONT'), 1500);
+      addEvent('CAM → ' + (currentFacing==='environment' ? 'BACK' : 'FRONT'));
+    } catch(err){
+      toast('NO OTHER CAMERA', 2000);
       sfx.error();
     } finally {
       switchingCamera = false;
@@ -1200,189 +735,108 @@
     }
   }
 
-  /* =========================================================
-     STOP CAMERA
-     ========================================================= */
-  function stopCamera() {
+  function stopCamera(){
     running = false;
-    if (rafId) cancelAnimationFrame(rafId);
-    rafId = null;
-
-    if (stream) {
-      stream.getTracks().forEach(function (t) { t.stop(); });
-      stream = null;
-    }
-
-    videoTrack = null;
-    usingNativeZoom = false;
-    zoomLevel = 1;
-
+    if (rafId){ cancelAnimationFrame(rafId); rafId = null; }
+    if (stream){ stream.getTracks().forEach(t=>t.stop()); stream = null; }
+    videoTrack = null; usingNativeZoom = false; zoomLevel = 1;
     video.srcObject = null;
-    tracks = [];
-    nextTrackId = 1;
-
-    ctx.clearRect(0, 0, overlay.width, overlay.height);
-
-    setCamStatus('stopped', 'CAMERA STOPPED');
-    bootCam.textContent = 'STOPPED';
-    bootTrack.textContent = 'STANDBY';
-
-    btnStart.disabled = false;
-    btnStop.disabled = true;
-    btnPhoto.disabled = true;
+    tracks = []; nextTrackId = 1;
+    ctx.clearRect(0,0,overlay.width,overlay.height);
+    setCamStatus('stopped','CAMERA STOPPED');
+    bootCam.textContent='STOPPED'; bootTrack.textContent='STANDBY';
+    btnStart.disabled=false; btnStop.disabled=true; btnPhoto.disabled=true;
     if (btnSwitch) btnSwitch.disabled = true;
-
-    $('vFaces').textContent = '0';
-    $('vConf').textContent = '0%';
-    $('vDetect').textContent = '0ms';
-    $('vRes').textContent = '—';
-    $('vFps').textContent = '0';
+    $('vFaces').textContent='0'; $('vConf').textContent='0%';
+    $('vDetect').textContent='0ms'; $('vRes').textContent='—';
+    $('vFps').textContent='0';
     $('vModel').textContent = modelLoaded ? 'READY' : 'IDLE';
-
-    updateZoomUI();
-    applyVideoTransform();
-
-    addEvent('CAMERA STOPPED');
+    updateZoomUI(); applyVideoTransform();
+    addEvent('STOPPED');
     sfx.stop();
-    toast('CAMERA STOPPED', 1800);
+    toast('CAMERA STOPPED', 1500);
   }
 
-  /* =========================================================
-     START FLOW
-     ========================================================= */
-  async function startFlow(fromBoot) {
-    if (fromBoot) {
-      startBtn.disabled = true;
-      startBtn.textContent = '◌ INITIALIZING…';
-      bootError.classList.remove('show');
-      bootError.textContent = '';
+  async function startFlow(fromBoot){
+    if (fromBoot){
+      startBtn.disabled=true; startBtn.textContent='◌ INITIALIZING…';
+      bootError.classList.remove('show'); bootError.textContent='';
     }
-
     try {
       await startCamera();
-
-      if (!modelLoaded) {
-        await loadModel();
-      }
-
+      if (!modelLoaded) await loadModel();
       boot.classList.add('hidden');
       document.body.classList.add('online');
-
-      btnStart.disabled = true;
-      btnStop.disabled = false;
-      btnPhoto.disabled = false;
-      if (btnSwitch) btnSwitch.disabled = false;
-
-      bootTrack.textContent = 'ACTIVE';
-
-      ensureAudio();
-      sfx.start();
-
-      addEvent('CAMERA ACTIVE — ' + (currentFacing === 'environment' ? 'BACK' : 'FRONT'));
+      btnStart.disabled=true; btnStop.disabled=false; btnPhoto.disabled=false;
+      if (btnSwitch) btnSwitch.disabled=false;
+      bootTrack.textContent='ACTIVE';
+      ensureAudio(); sfx.start();
+      addEvent('ACTIVE — ' + (currentFacing==='environment'?'BACK':'FRONT'));
       startDetection();
-
-    } catch (err) {
-      if (stream) {
-        stream.getTracks().forEach(function (t) { t.stop(); });
-        stream = null;
-      }
+    } catch(err){
+      if (stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
       video.srcObject = null;
-
-      setCamStatus('amber', 'PERMISSION REQUIRED');
+      setCamStatus('amber','PERMISSION REQUIRED');
       if (modelLoaded) setModelStatus('READY');
-
       sfx.error();
-
-      const msg = (err && err.message) ? err.message : 'Initialization failed.';
-
-      if (fromBoot) {
+      const msg = (err && err.message) ? err.message : 'Init failed.';
+      if (fromBoot){
         bootError.textContent = '⚠ ' + msg;
         bootError.classList.add('show');
-        bootStatus.textContent = 'INITIALIZATION FAILED';
+        bootStatus.textContent = 'INIT FAILED';
         bootCam.textContent = 'ERROR';
         bootModel.textContent = modelLoaded ? 'READY' : 'ERROR';
-        startBtn.disabled = false;
-        startBtn.textContent = '▶ Retry';
+        startBtn.disabled=false; startBtn.textContent='▶ Retry';
       } else {
-        toast('ERROR: ' + msg, 4600);
-        btnStart.disabled = false;
-        btnStop.disabled = true;
-        btnPhoto.disabled = true;
-        if (btnSwitch) btnSwitch.disabled = true;
-        bootTrack.textContent = 'STANDBY';
+        toast('ERROR: ' + msg, 4000);
+        btnStart.disabled=false; btnStop.disabled=true; btnPhoto.disabled=true;
+        if (btnSwitch) btnSwitch.disabled=true;
+        bootTrack.textContent='STANDBY';
       }
     }
   }
 
-  /* =========================================================
-     DETECTION LOOP
-     ========================================================= */
-  function startDetection() {
-    running = true;
-    lastVideoTime = -1;
-    lastDetectTime = 0;
-    fpsTimer = performance.now();
-    frameCount = 0;
-
+  function startDetection(){
+    running = true; lastVideoTime = -1; lastDetectTime = 0;
+    fpsTimer = performance.now(); frameCount = 0;
     if (rafId) cancelAnimationFrame(rafId);
     rafId = requestAnimationFrame(loop);
   }
 
-  function loop() {
+  function loop(){
     if (!running) return;
     rafId = requestAnimationFrame(loop);
-
     if (video.readyState < 2 || !video.videoWidth) return;
-
     const now = performance.now();
-
     frameCount++;
-    if (now - fpsTimer >= 500) {
-      fps = Math.round((frameCount * 1000) / (now - fpsTimer));
-      frameCount = 0;
-      fpsTimer = now;
+    if (now - fpsTimer >= 500){
+      fps = Math.round((frameCount*1000)/(now-fpsTimer));
+      frameCount = 0; fpsTimer = now;
     }
-
     const detectInterval = LOW_POWER ? 100 : 0;
-    if (detector && video.currentTime !== lastVideoTime &&
-        (now - lastDetectTime) >= detectInterval) {
-      lastVideoTime = video.currentTime;
-      lastDetectTime = now;
+    if (detector && video.currentTime !== lastVideoTime && (now - lastDetectTime) >= detectInterval){
+      lastVideoTime = video.currentTime; lastDetectTime = now;
       runDetection();
     }
-
     updateTracks();
     render();
-
     const hudInterval = LOW_POWER ? 200 : 110;
-    if (now - lastHud > hudInterval) {
-      lastHud = now;
-      updateHUD();
-    }
+    if (now - lastHud > hudInterval){ lastHud = now; updateHUD(); }
   }
 
-  function runDetection() {
+  function runDetection(){
     if (detecting || !detector) return;
     detecting = true;
-
     const t0 = performance.now();
     let result;
-
-    try {
-      result = detector.detectForVideo(video, performance.now());
-    } catch (err) {
-      detecting = false;
-      return;
-    }
-
-    if (result && typeof result.then === 'function') {
-      result.then(function (r) {
+    try { result = detector.detectForVideo(video, performance.now()); }
+    catch(e){ detecting = false; return; }
+    if (result && typeof result.then === 'function'){
+      result.then(r=>{
         lastDetectMs = performance.now() - t0;
         processDetections((r && r.detections) || []);
         detecting = false;
-      }).catch(function () {
-        detecting = false;
-      });
+      }).catch(()=>{ detecting = false; });
     } else {
       lastDetectMs = performance.now() - t0;
       processDetections((result && result.detections) || []);
@@ -1390,563 +844,384 @@
     }
   }
 
-  /* ---------- Track management ---------- */
-  function processDetections(detections) {
+  function processDetections(detections){
     let enters = 0;
-
     for (const t of tracks) t.matched = false;
-
-    for (const det of detections) {
+    for (const det of detections){
       const box = det.boundingBox;
       if (!box) continue;
-
-      const score = (det.categories && det.categories[0] &&
-                     typeof det.categories[0].score === 'number')
-        ? det.categories[0].score
-        : 0;
-
+      const score = (det.categories && det.categories[0] && typeof det.categories[0].score === 'number')
+        ? det.categories[0].score : 0;
       if (score < currentThreshold) continue;
-
-      const dcx = box.originX + box.width / 2;
-      const dcy = box.originY + box.height / 2;
-
-      let best = null;
-      let bestDist = Infinity;
-
-      for (const t of tracks) {
+      const dcx = box.originX + box.width/2, dcy = box.originY + box.height/2;
+      let best = null, bestDist = Infinity;
+      for (const t of tracks){
         if (t.matched) continue;
-        const tcx = t.box.x + t.box.width / 2;
-        const tcy = t.box.y + t.box.height / 2;
-        const dist = Math.hypot(dcx - tcx, dcy - tcy);
-        if (dist < bestDist) { bestDist = dist; best = t; }
+        const tcx = t.box.x + t.box.width/2, tcy = t.box.y + t.box.height/2;
+        const dist = Math.hypot(dcx-tcx, dcy-tcy);
+        if (dist < bestDist){ bestDist = dist; best = t; }
       }
-
       const limit = Math.max(box.width, box.height) * 0.9;
-
-      if (best && bestDist < limit) {
-        best.matched = true;
-        best.missed = 0;
-
+      if (best && bestDist < limit){
+        best.matched = true; best.missed = 0;
         const k = 0.45;
-        best.box.x += (box.originX - best.box.x) * k;
-        best.box.y += (box.originY - best.box.y) * k;
-        best.box.width += (box.width - best.box.width) * k;
-        best.box.height += (box.height - best.box.height) * k;
-        best.score += (score - best.score) * 0.3;
+        best.box.x += (box.originX - best.box.x)*k;
+        best.box.y += (box.originY - best.box.y)*k;
+        best.box.width += (box.width - best.box.width)*k;
+        best.box.height += (box.height - best.box.height)*k;
+        best.score += (score - best.score)*0.3;
       } else {
         tracks.push({
           id: nextTrackId++,
-          box: { x: box.originX, y: box.originY, width: box.width, height: box.height },
-          score: score,
-          alpha: 0,
-          missed: 0,
-          matched: true,
-          lockCandidateAt: null,
-          locked: false
+          box: { x:box.originX, y:box.originY, width:box.width, height:box.height },
+          score: score, alpha: 0, missed: 0, matched: true,
+          lockCandidateAt: null, locked: false
         });
         enters++;
       }
     }
-
-    if (enters > 0) {
-      addEvent('FACE' + (enters > 1 ? 'S' : '') + ' DETECTED ×' + enters +
-               ' — ' + tracks.length + ' ACTIVE');
+    if (enters > 0){
+      addEvent('FACE' + (enters>1?'S':'') + ' ×' + enters + ' — ' + tracks.length + ' ACTIVE');
       sfx.face();
     }
   }
 
-  function updateTracks() {
+  function updateTracks(){
     const now = performance.now();
     let leaves = 0;
-
-    for (const t of tracks) {
-      if (!t.matched) {
+    for (const t of tracks){
+      if (!t.matched){
         t.missed++;
-        if (t.missed > 5) {
-          t.alpha = Math.max(0, t.alpha - 0.12);
-        }
+        if (t.missed > 5) t.alpha = Math.max(0, t.alpha - 0.12);
       } else {
         t.alpha = Math.min(1, t.alpha + 0.22);
       }
-
-      if (t.score > 0.7) {
+      if (t.score > 0.7){
         if (t.lockCandidateAt === null) t.lockCandidateAt = now;
-        if (!t.locked && now - t.lockCandidateAt > 900) {
-          t.locked = true;
-          sfx.lock();
-        }
-      } else if (t.score < 0.5) {
-        t.lockCandidateAt = null;
-        t.locked = false;
+        if (!t.locked && now - t.lockCandidateAt > 900){ t.locked = true; sfx.lock(); }
+      } else if (t.score < 0.5){
+        t.lockCandidateAt = null; t.locked = false;
       }
-
       if (t.alpha <= 0.01 && t.missed > 8) leaves++;
     }
-
-    if (leaves > 0) {
-      tracks = tracks.filter(function (t) { return !(t.alpha <= 0.01 && t.missed > 8); });
-      addEvent('FACE' + (leaves > 1 ? 'S' : '') + ' LEFT ×' + leaves +
-               ' — ' + tracks.length + ' ACTIVE');
+    if (leaves > 0){
+      tracks = tracks.filter(t=>!(t.alpha <= 0.01 && t.missed > 8));
+      addEvent('LEFT ×' + leaves + ' — ' + tracks.length + ' ACTIVE');
       sfx.lost();
     }
   }
 
-  /* =========================================================
-     RENDERING
-     ========================================================= */
-  function render() {
+  function render(){
     if (!W || !H) return;
-
     const now = performance.now();
-    if (LOW_POWER) {
+    if (LOW_POWER){
       if (now - lastRenderTime < 33) return;
       lastRenderTime = now;
     }
+    ctx.clearRect(0,0,W,H);
 
-    ctx.clearRect(0, 0, W, H);
-
-    if (!LOW_POWER) {
+    if (!LOW_POWER){
       ctx.save();
-      ctx.strokeStyle = 'rgba(85,224,255,0.06)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
+      ctx.strokeStyle = 'rgba(85,224,255,0.055)';
+      ctx.lineWidth = 1; ctx.beginPath();
       const step = 54;
-      for (let x = 0; x <= W; x += step) { ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); }
-      for (let y = 0; y <= H; y += step) { ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); }
-      ctx.stroke();
-      ctx.restore();
+      for (let x=0;x<=W;x+=step){ ctx.moveTo(x+0.5,0); ctx.lineTo(x+0.5,H); }
+      for (let y=0;y<=H;y+=step){ ctx.moveTo(0,y+0.5); ctx.lineTo(W,y+0.5); }
+      ctx.stroke(); ctx.restore();
     }
 
     scanPos += LOW_POWER ? 0.0025 : 0.0042;
     if (scanPos > 1) scanPos = 0;
     const sy = scanPos * H;
-
-    if (LOW_POWER) {
+    if (LOW_POWER){
       ctx.fillStyle = 'rgba(85,224,255,0.12)';
-      ctx.fillRect(0, sy - 24, W, 24);
+      ctx.fillRect(0, sy-24, W, 24);
       ctx.fillStyle = 'rgba(190,240,255,0.9)';
       ctx.fillRect(0, sy, W, 1.5);
     } else {
-      const grad = ctx.createLinearGradient(0, sy - 150, 0, sy + 3);
-      grad.addColorStop(0.00, 'rgba(85,224,255,0)');
+      const grad = ctx.createLinearGradient(0, sy-150, 0, sy+3);
+      grad.addColorStop(0, 'rgba(85,224,255,0)');
       grad.addColorStop(0.72, 'rgba(85,224,255,0.05)');
       grad.addColorStop(0.95, 'rgba(85,224,255,0.20)');
-      grad.addColorStop(1.00, 'rgba(85,224,255,0.40)');
+      grad.addColorStop(1, 'rgba(85,224,255,0.40)');
       ctx.fillStyle = grad;
-      ctx.fillRect(0, sy - 150, W, 153);
-
+      ctx.fillRect(0, sy-150, W, 153);
       ctx.save();
-      ctx.shadowColor = 'rgba(85,224,255,0.95)';
-      ctx.shadowBlur = 14;
+      ctx.shadowColor = 'rgba(85,224,255,0.95)'; ctx.shadowBlur = 14;
       ctx.fillStyle = 'rgba(190,240,255,0.9)';
       ctx.fillRect(0, sy, W, 1.6);
       ctx.restore();
     }
 
-    drawBrackets(22, 22, W - 44, H - 44, 36, 'rgba(85,224,255,0.55)', 2);
+    drawBrackets(16, 16, W-32, H-32, 28, 'rgba(85,224,255,0.5)', 1.5);
 
-    if (!LOW_POWER) {
-      ctx.save();
-      ctx.strokeStyle = 'rgba(85,224,255,0.25)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (let i = 1; i < 12; i++) {
-        const x = 22 + ((W - 44) / 12) * i;
-        const h = (i % 3 === 0) ? 12 : 6;
-        ctx.moveTo(x, 22); ctx.lineTo(x, 22 + h);
-        ctx.moveTo(x, H - 22); ctx.lineTo(x, H - 22 - h);
-      }
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    const cx = W / 2, cy = H / 2;
-    const pulse = LOW_POWER ? 0.6 : (0.5 + 0.5 * Math.sin(performance.now() / 420));
-
-    ctx.save();
-    ctx.strokeStyle = 'rgba(85,224,255,' + (0.30 + pulse * 0.30) + ')';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(cx - 26, cy); ctx.lineTo(cx - 9, cy);
-    ctx.moveTo(cx + 9, cy);  ctx.lineTo(cx + 26, cy);
-    ctx.moveTo(cx, cy - 26); ctx.lineTo(cx, cy - 9);
-    ctx.moveTo(cx, cy + 9);  ctx.lineTo(cx, cy + 26);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(cx, cy, 20 + pulse * 3, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(85,224,255,' + (0.10 + pulse * 0.10) + ')';
-    ctx.stroke();
-    ctx.restore();
-
-    if (boxesOn && video.videoWidth > 0) {
-      for (const t of tracks) {
+    if (boxesOn && video.videoWidth > 0){
+      for (const t of tracks){
         if (t.alpha <= 0.01) continue;
         drawFaceBox(t);
       }
     }
   }
 
-  function drawFaceBox(t) {
+  function drawFaceBox(t){
     const p1 = videoToCanvas(t.box.x, t.box.y);
     const p2 = videoToCanvas(t.box.x + t.box.width, t.box.y);
     const p3 = videoToCanvas(t.box.x + t.box.width, t.box.y + t.box.height);
     const p4 = videoToCanvas(t.box.x, t.box.y + t.box.height);
-
-    const minX = Math.min(p1.x, p2.x, p3.x, p4.x);
-    const maxX = Math.max(p1.x, p2.x, p3.x, p4.x);
-    const minY = Math.min(p1.y, p2.y, p3.y, p4.y);
-    const maxY = Math.max(p1.y, p2.y, p3.y, p4.y);
-
-    const bx = minX, by = minY, bw = maxX - minX, bh = maxY - minY;
-
-    const pad = 10;
-    const px = bx - pad;
-    const py = by - pad;
-    const pw = bw + pad * 2;
-    const ph = bh + pad * 2;
+    const minX = Math.min(p1.x,p2.x,p3.x,p4.x), maxX = Math.max(p1.x,p2.x,p3.x,p4.x);
+    const minY = Math.min(p1.y,p2.y,p3.y,p4.y), maxY = Math.max(p1.y,p2.y,p3.y,p4.y);
+    const bx = minX, by = minY, bw = maxX-minX, bh = maxY-minY;
+    const pad = 8, px = bx-pad, py = by-pad, pw = bw+pad*2, ph = bh+pad*2;
 
     ctx.save();
     ctx.globalAlpha = t.alpha;
-
     ctx.fillStyle = 'rgba(85,224,255,0.06)';
     ctx.fillRect(px, py, pw, ph);
-
-    const arm = Math.min(26, Math.max(10, Math.min(pw, ph) * 0.32));
+    const arm = Math.min(20, Math.max(8, Math.min(pw, ph)*0.32));
     ctx.shadowColor = 'rgba(85,224,255,0.9)';
-    ctx.shadowBlur = LOW_POWER ? 8 : 16;
+    ctx.shadowBlur = LOW_POWER ? 6 : 12;
     drawBrackets(px, py, pw, ph, arm, 'rgba(85,224,255,0.95)', 2);
 
-    const sweepPos = ((performance.now() / 1400) % 1);
+    const sweepPos = ((performance.now()/1400) % 1);
     ctx.shadowBlur = 0;
     ctx.fillStyle = 'rgba(85,224,255,0.35)';
-    ctx.fillRect(px, py + ph * sweepPos, pw, 1);
+    ctx.fillRect(px, py + ph*sweepPos, pw, 1);
 
-    const conf = Math.round(t.score * 100);
-    const label = (t.locked ? '◉ ' : '') + 'FACE ' + conf + '%';
-
-    ctx.font = '600 11px "Share Tech Mono", monospace';
-    const lw = ctx.measureText(label).width + 14;
-    const lh = 18;
-
-    let lx = clamp(px, 6, W - lw - 6);
-    let ly = py - lh - 6;
-    if (ly < 6) ly = py + ph + 6;
+    const conf = Math.round(t.score*100);
+    const label = (t.locked ? '◉ ' : '') + conf + '%';
+    ctx.font = '600 10px "Share Tech Mono", monospace';
+    const lw = ctx.measureText(label).width + 12;
+    const lh = 16;
+    let lx = clamp(px, 4, W-lw-4);
+    let ly = py - lh - 4;
+    if (ly < 4) ly = py + ph + 4;
 
     ctx.globalAlpha = t.alpha;
     ctx.fillStyle = 'rgba(4,18,26,0.86)';
     ctx.fillRect(lx, ly, lw, lh);
     ctx.strokeStyle = 'rgba(85,224,255,0.85)';
     ctx.lineWidth = 1;
-    ctx.strokeRect(lx + 0.5, ly + 0.5, lw - 1, lh - 1);
+    ctx.strokeRect(lx+0.5, ly+0.5, lw-1, lh-1);
     ctx.fillStyle = 'rgba(85,224,255,0.9)';
-    ctx.fillRect(lx, ly, 3, lh);
-
+    ctx.fillRect(lx, ly, 2.5, lh);
     ctx.fillStyle = '#c9f2ff';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, lx + 10, ly + lh / 2 + 0.5);
+    ctx.fillText(label, lx+8, ly+lh/2+0.5);
 
-    const barY = py + ph + 5;
+    const barY = py + ph + 4;
     ctx.globalAlpha = t.alpha * 0.9;
     ctx.fillStyle = 'rgba(255,255,255,0.12)';
-    ctx.fillRect(px, barY, pw, 3);
+    ctx.fillRect(px, barY, pw, 2.5);
     ctx.fillStyle = 'rgba(85,224,255,0.95)';
-    ctx.fillRect(px, barY, pw * clamp(t.score, 0, 1), 3);
-
+    ctx.fillRect(px, barY, pw * clamp(t.score,0,1), 2.5);
     ctx.restore();
   }
 
-  function drawBrackets(x, y, w, h, len, color, lw) {
+  function drawBrackets(x,y,w,h,len,color,lw){
     ctx.save();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = lw || 1;
-    ctx.lineCap = 'square';
+    ctx.strokeStyle = color; ctx.lineWidth = lw||1; ctx.lineCap = 'square';
     ctx.beginPath();
-    ctx.moveTo(x, y + len);           ctx.lineTo(x, y);           ctx.lineTo(x + len, y);
-    ctx.moveTo(x + w - len, y);       ctx.lineTo(x + w, y);       ctx.lineTo(x + w, y + len);
-    ctx.moveTo(x + w, y + h - len);   ctx.lineTo(x + w, y + h);   ctx.lineTo(x + w - len, y + h);
-    ctx.moveTo(x + len, y + h);       ctx.lineTo(x, y + h);       ctx.lineTo(x, y + h - len);
-    ctx.stroke();
-    ctx.restore();
+    ctx.moveTo(x, y+len); ctx.lineTo(x,y); ctx.lineTo(x+len, y);
+    ctx.moveTo(x+w-len, y); ctx.lineTo(x+w, y); ctx.lineTo(x+w, y+len);
+    ctx.moveTo(x+w, y+h-len); ctx.lineTo(x+w, y+h); ctx.lineTo(x+w-len, y+h);
+    ctx.moveTo(x+len, y+h); ctx.lineTo(x, y+h); ctx.lineTo(x, y+h-len);
+    ctx.stroke(); ctx.restore();
   }
 
-  /* =========================================================
-     PHOTO CAPTURE
-     ========================================================= */
-  function capturePhoto() {
+  function capturePhoto(){
     if (photoBusy) return;
-    if (!video.videoWidth || !video.videoHeight) {
-      toast('NO FRAME TO CAPTURE', 1800);
-      return;
-    }
-
+    if (!video.videoWidth || !video.videoHeight){ toast('NO FRAME', 1500); return; }
     photoBusy = true;
     sfx.shutter();
     triggerFlash();
-
-    const vw = video.videoWidth;
-    const vh = video.videoHeight;
-
+    const vw = video.videoWidth, vh = video.videoHeight;
     const c = document.createElement('canvas');
-    c.width  = Math.round(W * DPR);
-    c.height = Math.round(H * DPR);
+    c.width = Math.round(W*DPR); c.height = Math.round(H*DPR);
     const cx = c.getContext('2d');
     cx.scale(DPR, DPR);
-
-    // 1. Video with cover + zoom + mirror (no rotation anymore)
     cx.save();
-    cx.translate(W / 2, H / 2);
-    if (mirrorOn) cx.scale(-1, 1);
-
-    const S = getDigitalZoom();
-    cx.scale(S, S);
-
-    const coverScale = Math.max(W / vw, H / vh);
-    const dw = vw * coverScale;
-    const dh = vh * coverScale;
-    cx.drawImage(video, -dw / 2, -dh / 2, dw, dh);
+    cx.translate(W/2, H/2);
+    if (mirrorOn) cx.scale(-1,1);
+    const S = getDigitalZoom(); cx.scale(S, S);
+    const coverScale = Math.max(W/vw, H/vh);
+    const dw = vw*coverScale, dh = vh*coverScale;
+    cx.drawImage(video, -dw/2, -dh/2, dw, dh);
     cx.restore();
-
-    // 2. HUD overlay on top
-    cx.setTransform(1, 0, 0, 1, 0, 0);
+    cx.setTransform(1,0,0,1,0,0);
     cx.drawImage(overlay, 0, 0, c.width, c.height);
-
-    const filename = 'spectre_photo_' + Date.now() + '.jpg';
-
-    if (c.toBlob) {
-      c.toBlob(function (blob) {
-        if (!blob) {
-          photoBusy = false;
-          toast('CAPTURE FAILED', 2000);
-          return;
-        }
+    const filename = 'spectre_' + Date.now() + '.jpg';
+    if (c.toBlob){
+      c.toBlob(blob=>{
+        if (!blob){ photoBusy=false; toast('CAPTURE FAILED', 1800); return; }
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(()=>URL.revokeObjectURL(url), 1500);
         photoBusy = false;
-        toast('PHOTO SAVED — ' + filename, 2400);
+        toast('SAVED: ' + filename, 2000);
       }, 'image/jpeg', 0.92);
     } else {
       try {
         const url = c.toDataURL('image/jpeg', 0.92);
         const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        a.click();
-        photoBusy = false;
-        toast('PHOTO SAVED — ' + filename, 2400);
-      } catch (e) {
-        photoBusy = false;
-        toast('CAPTURE FAILED', 2000);
-      }
+        a.href = url; a.download = filename; a.click();
+        photoBusy = false; toast('SAVED', 2000);
+      } catch(e){ photoBusy=false; toast('CAPTURE FAILED', 1800); }
     }
-
-    addEvent('PHOTO CAPTURED');
+    addEvent('PHOTO');
   }
-
   let flashTimer = null;
-  function triggerFlash() {
+  function triggerFlash(){
     flashEl.classList.add('active');
     clearTimeout(flashTimer);
-    flashTimer = setTimeout(function () {
-      flashEl.classList.remove('active');
-    }, 110);
+    flashTimer = setTimeout(()=>flashEl.classList.remove('active'), 110);
   }
 
-  /* =========================================================
-     HUD NUMERIC UPDATES
-     ========================================================= */
-  function updateHUD() {
-    const visible = tracks.filter(function (t) { return t.alpha > 0.5; });
+  function updateHUD(){
+    const visible = tracks.filter(t=>t.alpha > 0.5);
     const n = visible.length;
-
     let confSum = 0;
     for (const t of visible) confSum += t.score;
-    const avgConf = n ? Math.round((confSum / n) * 100) : 0;
-
+    const avgConf = n ? Math.round((confSum/n)*100) : 0;
     $('vFps').textContent = fps;
-    $('vRes').textContent = video.videoWidth ? (video.videoWidth + '×' + video.videoHeight) : '—';
+    $('vRes').textContent = video.videoWidth ? (video.videoWidth+'×'+video.videoHeight) : '—';
     $('vFaces').textContent = n;
-    $('vConf').textContent = avgConf + '%';
-    $('vDetect').textContent = lastDetectMs ? lastDetectMs.toFixed(1) + 'ms' : '0ms';
+    $('vConf').textContent = avgConf+'%';
+    $('vDetect').textContent = lastDetectMs ? lastDetectMs.toFixed(1)+'ms' : '0ms';
     $('vModel').textContent = modelError ? 'ERROR' : (modelLoaded ? 'READY' : 'LOADING');
     $('vThresh').textContent = currentThreshold.toFixed(2);
   }
 
-  /* =========================================================
-     CLOCK
-     ========================================================= */
-  function tickClock() {
-    const d = new Date();
-    const pad = function (n) { return String(n).padStart(2, '0'); };
-    $('clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  function tickClock(){
+    const d = new Date(), pad = n=>String(n).padStart(2,'0');
+    $('clock').textContent = pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
   }
-  tickClock();
-  setInterval(tickClock, 1000);
+  tickClock(); setInterval(tickClock, 1000);
 
-  /* =========================================================
-     CONTROLS
-     ========================================================= */
-  function toggleMirror() {
+  function toggleMirror(){
     mirrorOn = !mirrorOn;
     mirrorBtn.classList.toggle('active', mirrorOn);
     applyVideoTransform();
     if (mirrorOn) sfx.toggleOn(); else sfx.toggleOff();
   }
-
-  function toggleBoxes(btn) {
+  function toggleBoxes(btn){
     boxesOn = !boxesOn;
     btn.classList.toggle('active', boxesOn);
     if (boxesOn) sfx.toggleOn(); else sfx.toggleOff();
   }
-
-  function toggleSound(btn) {
+  function toggleSound(btn){
     soundOn = !soundOn;
     btn.classList.toggle('active', soundOn);
-    if (soundOn) tone(880, 0.05, 0.020, 'sine', 0, true);
-    else         tone(660, 0.05, 0.020, 'sine', 0, true);
+    if (soundOn) tone(880,0.05,0.020,'sine',0,true);
+    else tone(660,0.05,0.020,'sine',0,true);
   }
-
-  function toggleFullscreen() {
+  function toggleFullscreen(){
     const el = document.documentElement;
-    if (!document.fullscreenElement) {
-      (el.requestFullscreen || el.webkitRequestFullscreen || function () {}).call(el);
+    if (!document.fullscreenElement){
+      (el.requestFullscreen || el.webkitRequestFullscreen || function(){}).call(el);
     } else {
-      (document.exitFullscreen || document.webkitExitFullscreen || function () {}).call(document);
+      (document.exitFullscreen || document.webkitExitFullscreen || function(){}).call(document);
     }
     sfx.click();
   }
-
-  function resetStats() {
-    fps = 0;
-    frameCount = 0;
-    fpsTimer = performance.now();
-    lastDetectMs = 0;
-    events = [];
-    renderEvents();
-    sfx.reset();
-    toast('STATISTICS RESET', 1600);
+  function resetStats(){
+    fps=0; frameCount=0; fpsTimer=performance.now(); lastDetectMs=0;
+    events=[]; renderEvents();
+    sfx.reset(); toast('STATS RESET', 1400);
   }
 
-  document.querySelector('.controls').addEventListener('click', function (e) {
+  /* ---- HUD toggle (tap video to hide) ---- */
+  stage.addEventListener('click', function(e){
+    if (!running) return;
+    if (e.target.closest && e.target.closest('button, input, .controls, .zoom-row, .activity-panel')) return;
+    document.body.classList.toggle('hud-hidden');
+  });
+
+  document.querySelector('.controls').addEventListener('click', function(e){
     const btn = e.target.closest('button[data-act]');
     if (!btn || btn.disabled) return;
-
-    switch (btn.dataset.act) {
-      case 'start':  if (!stream) startFlow(false); break;
-      case 'stop':   stopCamera(); break;
-      case 'photo':  capturePhoto(); break;
-      case 'boxes':  toggleBoxes(btn); break;
+    switch(btn.dataset.act){
+      case 'start': if (!stream) startFlow(false); break;
+      case 'stop': stopCamera(); break;
+      case 'photo': capturePhoto(); break;
+      case 'boxes': toggleBoxes(btn); break;
       case 'mirror': toggleMirror(); break;
       case 'switch': switchCamera(); break;
-      case 'sound':  toggleSound(btn); break;
+      case 'sound': toggleSound(btn); break;
       case 'fullscreen': toggleFullscreen(); break;
-      case 'reset':  resetStats(); break;
+      case 'reset': resetStats(); break;
     }
   });
-
-  document.querySelector('.zoom-row').addEventListener('click', function (e) {
+  document.querySelector('.zoom-row').addEventListener('click', function(e){
     const btn = e.target.closest('button[data-act]');
     if (!btn) return;
-    if (btn.dataset.act === 'zoom-in')  zoomIn();
+    if (btn.dataset.act === 'zoom-in') zoomIn();
     if (btn.dataset.act === 'zoom-out') zoomOut();
   });
-
-  threshSlider.addEventListener('input', function (e) {
+  threshSlider.addEventListener('input', e=>{
     currentThreshold = parseFloat(e.target.value);
     $('vThresh').textContent = currentThreshold.toFixed(2);
     sfx.click();
   });
-
-  zoomSlider.addEventListener('input', function (e) {
+  zoomSlider.addEventListener('input', e=>{
     const val = parseFloat(e.target.value);
-    if (Math.abs(val - zoomLevel) > 0.01) {
-      setZoom(val);
-    }
+    if (Math.abs(val - zoomLevel) > 0.01) setZoom(val);
   });
+  startBtn.addEventListener('click', ()=>startFlow(true));
 
-  startBtn.addEventListener('click', function () { startFlow(true); });
-
-  /* =========================================================
-     PINCH-TO-ZOOM (touch devices)
-     ========================================================= */
-  let pinchStartDist = 0;
-  let pinchStartZoom = 1;
-
-  stage.addEventListener('touchstart', function (e) {
-    if (e.touches.length === 2 && running) {
+  let pinchStartDist=0, pinchStartZoom=1;
+  stage.addEventListener('touchstart', e=>{
+    if (e.touches.length === 2 && running){
       e.preventDefault();
       const dx = e.touches[0].clientX - e.touches[1].clientX;
       const dy = e.touches[0].clientY - e.touches[1].clientY;
-      pinchStartDist = Math.hypot(dx, dy);
+      pinchStartDist = Math.hypot(dx,dy);
       pinchStartZoom = zoomLevel;
     }
-  }, { passive: false });
-
-  stage.addEventListener('touchmove', function (e) {
-    if (e.touches.length === 2 && pinchStartDist > 0 && running) {
+  }, { passive:false });
+  stage.addEventListener('touchmove', e=>{
+    if (e.touches.length === 2 && pinchStartDist > 0 && running){
       e.preventDefault();
       const dx = e.touches[0].clientX - e.touches[1].clientX;
       const dy = e.touches[0].clientY - e.touches[1].clientY;
-      const dist = Math.hypot(dx, dy);
-      const scale = dist / pinchStartDist;
-      setZoom(pinchStartZoom * scale);
+      const dist = Math.hypot(dx,dy);
+      setZoom(pinchStartZoom * (dist/pinchStartDist));
     }
-  }, { passive: false });
-
-  stage.addEventListener('touchend', function (e) {
-    if (e.touches.length < 2) {
-      pinchStartDist = 0;
-    }
+  }, { passive:false });
+  stage.addEventListener('touchend', e=>{
+    if (e.touches.length < 2) pinchStartDist = 0;
   });
 
-  /* =========================================================
-     KEYBOARD SHORTCUTS
-     ========================================================= */
-  window.addEventListener('keydown', function (e) {
+  window.addEventListener('keydown', e=>{
     if (!running) return;
-    switch (e.key.toLowerCase()) {
+    switch(e.key.toLowerCase()){
       case 'p': capturePhoto(); break;
       case 'm': toggleMirror(); break;
       case 'b': document.querySelector('[data-act="boxes"]').click(); break;
       case 'c': switchCamera(); break;
       case 's': document.querySelector('[data-act="sound"]').click(); break;
       case 'f': toggleFullscreen(); break;
+      case 'h': document.body.classList.toggle('hud-hidden'); break;
       case 'escape': stopCamera(); break;
     }
   });
 
-  /* =========================================================
-     VISIBILITY — pause loop when tab hidden
-     ========================================================= */
-  document.addEventListener('visibilitychange', function () {
-    if (document.hidden) {
-      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
-    } else if (running) {
-      fpsTimer = performance.now();
-      frameCount = 0;
+  document.addEventListener('visibilitychange', ()=>{
+    if (document.hidden){
+      if (rafId){ cancelAnimationFrame(rafId); rafId = null; }
+    } else if (running){
+      fpsTimer = performance.now(); frameCount = 0;
       rafId = requestAnimationFrame(loop);
     }
   });
 
-  /* =========================================================
-     CLEANUP
-     ========================================================= */
-  window.addEventListener('beforeunload', function () {
-    if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+  window.addEventListener('beforeunload', ()=>{
+    if (stream) stream.getTracks().forEach(t=>t.stop());
   });
 
-  /* =========================================================
-     INITIAL STATE
-     ========================================================= */
   resize();
   applyVideoTransform();
-
 })();
 </script>
 </body>
