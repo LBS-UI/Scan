@@ -27,6 +27,7 @@
     -webkit-font-smoothing:antialiased;
     user-select:none;
     -webkit-tap-highlight-color:transparent;
+    touch-action: none;   /* we handle pinch ourselves */
   }
 
   #app{ position:fixed; inset:0; background:#000; }
@@ -40,6 +41,7 @@
     object-fit:cover;
     background:#000;
     transform-origin: 50% 50%;
+    will-change: transform;
   }
 
   #overlay{
@@ -82,6 +84,16 @@
     62%{ opacity:.02; }
     77%{ opacity:.07; }
   }
+
+  /* ---------- PHOTO FLASH ---------- */
+  #flash{
+    position:absolute; inset:0; z-index:20;
+    background:#fff;
+    opacity:0;
+    pointer-events:none;
+    transition: opacity .12s ease;
+  }
+  #flash.active{ opacity:.75; }
 
   /* ---------- HUD ---------- */
   #hud{
@@ -206,6 +218,7 @@
     width:100%; height:3px;
     background:rgba(85,224,255,0.2);
     border-radius:2px; outline:none; cursor:pointer;
+    pointer-events:auto;
   }
   input[type="range"]::-webkit-slider-thumb{
     -webkit-appearance:none; appearance:none;
@@ -220,6 +233,31 @@
     box-shadow:0 0 10px rgba(85,224,255,0.8);
     cursor:pointer;
   }
+
+  /* zoom row */
+  .zoom-row{
+    display:flex; align-items:center; gap:6px;
+    margin-top:5px;
+  }
+  .zoom-row input[type="range"]{ flex:1; }
+  .zoom-btn{
+    width:22px; height:22px;
+    padding:0; flex:none;
+    background: rgba(85,224,255,0.10);
+    border:1px solid var(--accent-dim);
+    color: var(--accent);
+    font-family: inherit;
+    font-size: 14px; line-height:1;
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; pointer-events:auto;
+    transition: all .15s ease;
+    border-radius:3px;
+  }
+  .zoom-btn:hover{
+    background: rgba(85,224,255,0.22);
+    border-color: var(--accent);
+  }
+  .zoom-btn:active{ transform: translateY(1px); }
 
   /* ---------- CONTROLS ---------- */
   .controls{
@@ -261,6 +299,16 @@
     background: rgba(255,59,59,.18);
     box-shadow: 0 0 20px rgba(255,59,59,.4);
     border-color: var(--red); color:#ffd0d0;
+  }
+  .controls button.photo{
+    border-color: rgba(255,215,0,.45);
+    color:#ffe07a;
+  }
+  .controls button.photo:hover:not(:disabled){
+    background: rgba(255,215,0,.18);
+    box-shadow: 0 0 20px rgba(255,215,0,.4);
+    border-color: #ffd700;
+    color:#fff4c2;
   }
 
   /* ---------- TOAST ---------- */
@@ -356,6 +404,11 @@
   }
   #bootError.show{ display:block; }
 
+  /* ---------- LOW-POWER MODE ---------- */
+  body.low-power .scanlines{ animation: none; opacity:.5; }
+  body.low-power .flicker{ animation: none; opacity:.03; }
+  body.low-power .scanlines{ background-size: 100% 4px; }
+
   /* ---------- RESPONSIVE ---------- */
   @media (max-width: 680px){
     .hud-top{ padding:10px; }
@@ -375,6 +428,7 @@
       padding:6px 8px;
     }
     .act-item{ font-size:8px; }
+    .zoom-btn{ width:26px; height:26px; font-size:16px; }
   }
   @media (max-width: 420px){
     .hud-bottom .panel.right{ display:none; }
@@ -392,6 +446,7 @@
     <div class="scanlines"></div>
     <div class="vignette"></div>
     <div class="flicker"></div>
+    <div id="flash"></div>
   </div>
 
   <div id="hud">
@@ -431,6 +486,12 @@
         <div class="thresh-row">
           <input type="range" id="thresholdSlider" min="0.2" max="0.9" step="0.05" value="0.5" aria-label="Detection confidence threshold">
         </div>
+        <div class="kv" style="margin-top:6px;"><span>ZOOM</span><b id="vZoom">1.0×</b></div>
+        <div class="zoom-row">
+          <button class="zoom-btn" data-act="zoom-out" aria-label="Zoom out">−</button>
+          <input type="range" id="zoomSlider" min="1" max="3" step="0.1" value="1" aria-label="Zoom level">
+          <button class="zoom-btn" data-act="zoom-in" aria-label="Zoom in">+</button>
+        </div>
       </div>
     </div>
 
@@ -441,6 +502,7 @@
     <div class="controls">
       <button data-act="start" id="btnStart" disabled>▶ Start</button>
       <button data-act="stop" id="btnStop" class="danger" disabled>■ Stop</button>
+      <button data-act="photo" class="photo" id="btnPhoto" disabled>◉ Photo</button>
       <button data-act="boxes" class="active">▦ Boxes</button>
       <button data-act="mirror" class="active">⇄ Mirror</button>
       <button data-act="rotate">↻ Rotate</button>
@@ -455,7 +517,7 @@
   <div id="boot">
     <div class="boot-box">
       <div class="boot-logo">SPECTRE</div>
-      <div class="boot-sub">FACIAL RECONNAISSANCE // v5.1</div>
+      <div class="boot-sub">FACIAL RECONNAISSANCE // v5.2</div>
 
       <div class="boot-lines">
         <div>▸ OPTICAL SENSOR <span class="ok" id="bootCam">STANDBY</span></div>
@@ -489,6 +551,7 @@
   const video       = $('video');
   const overlay     = $('overlay');
   const ctx         = overlay.getContext('2d');
+  const flashEl     = $('flash');
   const boot        = $('boot');
   const startBtn    = $('startBtn');
   const bootError   = $('bootError');
@@ -503,6 +566,9 @@
   const actBody     = $('actBody');
   const btnStart    = $('btnStart');
   const btnStop     = $('btnStop');
+  const btnPhoto    = $('btnPhoto');
+  const zoomSlider  = $('zoomSlider');
+  const threshSlider = $('thresholdSlider');
 
   /* =========================================================
      MODEL RESOURCES
@@ -510,6 +576,20 @@
   const BUNDLE_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
   const WASM_URL   = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
   const MODEL_URL  = 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
+
+  /* =========================================================
+     LOW-POWER DETECTION
+     =========================================================
+     Heuristic: mobile UA, narrow viewport, reduced-motion, or
+     very few CPU cores all trigger reduced work per frame.
+     ========================================================= */
+  const isMobileUA = /Mobi|Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+  const isNarrow   = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
+  const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const cores = navigator.hardwareConcurrency || 4;
+  const LOW_POWER = isMobileUA || isNarrow || prefersReducedMotion || cores <= 2;
+
+  if (LOW_POWER) document.body.classList.add('low-power');
 
   /* =========================================================
      STATE
@@ -530,12 +610,21 @@
   let soundOn = true;
   let currentThreshold = 0.5;
 
-  // Rotation state — cycles through 0 / 90 / 180 / 270
+  // Rotation cycles 0 → 90 → 180 → 270
   const ROTATIONS = [0, 90, 180, 270];
   let rotIndex = 0;
   let rotAngle = 0;
 
+  // Zoom state
+  let zoomLevel = 1.0;
+  let zoomMin = 1.0;
+  let zoomMax = 3.0;
+  let zoomStep = 0.1;
+  let usingNativeZoom = false;
+  let videoTrack = null;
+
   let lastVideoTime = -1;
+  let lastDetectTime = 0;
   let lastDetectMs = 0;
 
   let fps = 0;
@@ -547,13 +636,16 @@
 
   let scanPos = 0;
   let lastHud = 0;
+  let lastRenderTime = 0;
 
   let events = [];
+
+  let photoBusy = false;
 
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
   /* =========================================================
-     SOUND LIBRARY  (all synthesised, zero assets)
+     SOUND LIBRARY (all synthesised, zero assets)
      ========================================================= */
   let audioCtx = null;
 
@@ -652,7 +744,15 @@
     error() {
       tone(220, 0.15, 0.028, 'square', 0.00);
       tone(165, 0.20, 0.028, 'square', 0.15);
-    }
+    },
+    shutter() {
+      // mechanical camera shutter: quick high ticks + soft body
+      tone(2400, 0.015, 0.030, 'square', 0.000);
+      tone(1800, 0.020, 0.028, 'square', 0.018);
+      tone(2900, 0.015, 0.026, 'square', 0.045);
+      tone(900,  0.050, 0.018, 'sine',   0.070);
+    },
+    zoomStep() { tone(1200, 0.020, 0.018, 'sine'); }
   };
 
   /* =========================================================
@@ -669,18 +769,21 @@
   /* =========================================================
      COORDINATE MAPPING
      =========================================================
-     Video native coords -> on-screen canvas coords.
-     Applies: object-fit cover, scale(S) for 90/270,
-              scaleX(mirror), rotate(rotAngle) — all around centre.
-     Matches the CSS transform applied to #video.
+     Video native pixels → on-screen canvas pixels.
+     Applies: object-fit cover, digital zoom, rotation, mirror
+     — exactly the same chain as the CSS transform on #video.
      ========================================================= */
   function getRotScale() {
     if (W <= 0 || H <= 0) return 1;
     return (rotAngle % 180 === 90) ? Math.max(W / H, H / W) : 1;
   }
 
+  function getDigitalZoom() {
+    return usingNativeZoom ? 1 : zoomLevel;
+  }
+
   function applyVideoTransform() {
-    const S = getRotScale();
+    const S = getRotScale() * getDigitalZoom();
     const m = mirrorOn ? -1 : 1;
     video.style.transform =
       'scaleX(' + m + ') rotate(' + rotAngle + 'deg) scale(' + S + ')';
@@ -703,7 +806,7 @@
     let u = rx - cx;
     let v = ry - cy;
 
-    const S = getRotScale();
+    const S = getRotScale() * getDigitalZoom();
     u *= S; v *= S;
 
     const th = rotAngle * Math.PI / 180;
@@ -720,7 +823,8 @@
      ========================================================= */
   function resize() {
     const r = stage.getBoundingClientRect();
-    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    // Cap DPR lower on low-power devices
+    DPR = Math.min(window.devicePixelRatio || 1, LOW_POWER ? 1 : 2);
     W = Math.max(1, r.width);
     H = Math.max(1, r.height);
 
@@ -733,8 +837,14 @@
     applyVideoTransform();
   }
 
-  window.addEventListener('resize', resize);
-  window.addEventListener('orientationchange', () => setTimeout(resize, 250));
+  // Debounced resize (cheap on mobile)
+  let resizeTimer = null;
+  function scheduleResize() {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(resize, 120);
+  }
+  window.addEventListener('resize', scheduleResize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 300));
 
   /* =========================================================
      ACTIVITY LOG
@@ -811,7 +921,7 @@
         delegate: 'GPU'
       },
       runningMode: 'VIDEO',
-      minDetectionConfidence: 0.1   // low base; the UI slider is the real cutoff
+      minDetectionConfidence: 0.1
     };
 
     try {
@@ -833,6 +943,92 @@
   }
 
   /* =========================================================
+     ZOOM SETUP
+     =========================================================
+     Try native camera zoom first (track.getCapabilities().zoom).
+     Some phones expose optical/sensor zoom through this API.
+     If unavailable, fall back to digital (CSS) zoom.
+     ========================================================= */
+  async function setupZoom() {
+    if (!stream) return;
+
+    const tracks = stream.getVideoTracks();
+    if (!tracks.length) return;
+    videoTrack = tracks[0];
+
+    let caps = null;
+    try {
+      caps = videoTrack.getCapabilities ? videoTrack.getCapabilities() : null;
+    } catch (e) { caps = null; }
+
+    if (caps && caps.zoom && typeof caps.zoom.max === 'number' && caps.zoom.max > 1.05) {
+      usingNativeZoom = true;
+      zoomMin = caps.zoom.min || 1;
+      zoomMax = Math.min(caps.zoom.max, 8);
+      zoomStep = 0.1;
+      zoomLevel = zoomMin;
+
+      // Apply initial native zoom
+      try {
+        await videoTrack.applyConstraints({ advanced: [{ zoom: zoomLevel }] });
+      } catch (e) { /* ignore */ }
+
+      console.log('[SPECTRE] Native zoom available:', caps.zoom);
+    } else {
+      usingNativeZoom = false;
+      zoomMin = 1;
+      zoomMax = 3;
+      zoomStep = 0.1;
+      zoomLevel = 1;
+      console.log('[SPECTRE] Using digital zoom');
+    }
+
+    // Sync slider bounds
+    zoomSlider.min  = zoomMin;
+    zoomSlider.max  = zoomMax;
+    zoomSlider.step = zoomStep;
+    zoomSlider.value = zoomLevel;
+
+    applyVideoTransform();
+    updateZoomUI();
+  }
+
+  function setZoom(value) {
+    value = clamp(value, zoomMin, zoomMax);
+    if (Math.abs(value - zoomLevel) < 0.001) return;
+
+    const prev = zoomLevel;
+    zoomLevel = value;
+
+    if (usingNativeZoom && videoTrack) {
+      try {
+        videoTrack.applyConstraints({ advanced: [{ zoom: zoomLevel }] });
+      } catch (e) {
+        // Fallback to digital if native call fails
+        usingNativeZoom = false;
+        applyVideoTransform();
+      }
+    } else {
+      applyVideoTransform();
+    }
+
+    updateZoomUI();
+
+    // Small sound on each step
+    if (Math.abs(zoomLevel - prev) > 0.05) sfx.zoomStep();
+  }
+
+  function zoomIn()  { setZoom(zoomLevel + zoomStep); }
+  function zoomOut() { setZoom(zoomLevel - zoomStep); }
+
+  function updateZoomUI() {
+    $('vZoom').textContent = zoomLevel.toFixed(1) + '×';
+    if (Math.abs(parseFloat(zoomSlider.value) - zoomLevel) > 0.01) {
+      zoomSlider.value = zoomLevel;
+    }
+  }
+
+  /* =========================================================
      CAMERA
      ========================================================= */
   async function startCamera() {
@@ -845,13 +1041,17 @@
       throw new Error('getUserMedia is unavailable. Serve this page over HTTPS or localhost.');
     }
 
+    // Lower resolution on low-power devices
+    const idealWidth  = LOW_POWER ? 640 : 1280;
+    const idealHeight = LOW_POWER ? 480 : 720;
+
     let s;
     try {
       s = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: { ideal: 'user' },
-          width:  { ideal: 1280 },
-          height: { ideal: 720 }
+          width:  { ideal: idealWidth },
+          height: { ideal: idealHeight }
         },
         audio: false
       });
@@ -890,6 +1090,7 @@
     }
 
     resize();
+    await setupZoom();
     applyVideoTransform();
 
     setCamStatus('active', 'CAMERA ACTIVE');
@@ -906,6 +1107,10 @@
       stream = null;
     }
 
+    videoTrack = null;
+    usingNativeZoom = false;
+    zoomLevel = 1;
+
     video.srcObject = null;
     tracks = [];
     nextTrackId = 1;
@@ -918,6 +1123,7 @@
 
     btnStart.disabled = false;
     btnStop.disabled = true;
+    btnPhoto.disabled = true;
 
     $('vFaces').textContent = '0';
     $('vConf').textContent = '0%';
@@ -926,13 +1132,16 @@
     $('vFps').textContent = '0';
     $('vModel').textContent = modelLoaded ? 'READY' : 'IDLE';
 
+    updateZoomUI();
+    applyVideoTransform();
+
     addEvent('CAMERA STOPPED');
     sfx.stop();
     toast('CAMERA STOPPED', 1800);
   }
 
   /* =========================================================
-     START FLOW (camera + model + loop)
+     START FLOW
      ========================================================= */
   async function startFlow(fromBoot) {
     if (fromBoot) {
@@ -954,6 +1163,7 @@
 
       btnStart.disabled = true;
       btnStop.disabled = false;
+      btnPhoto.disabled = false;
 
       bootTrack.textContent = 'ACTIVE';
 
@@ -989,6 +1199,7 @@
         toast('ERROR: ' + msg, 4600);
         btnStart.disabled = false;
         btnStop.disabled = true;
+        btnPhoto.disabled = true;
         bootTrack.textContent = 'STANDBY';
       }
     }
@@ -1000,6 +1211,7 @@
   function startDetection() {
     running = true;
     lastVideoTime = -1;
+    lastDetectTime = 0;
     fpsTimer = performance.now();
     frameCount = 0;
 
@@ -1015,6 +1227,7 @@
 
     const now = performance.now();
 
+    // FPS
     frameCount++;
     if (now - fpsTimer >= 500) {
       fps = Math.round((frameCount * 1000) / (now - fpsTimer));
@@ -1022,8 +1235,12 @@
       fpsTimer = now;
     }
 
-    if (detector && video.currentTime !== lastVideoTime) {
+    // Detection — throttled by time on low power, otherwise per-frame
+    const detectInterval = LOW_POWER ? 100 : 0;   // ms
+    if (detector && video.currentTime !== lastVideoTime &&
+        (now - lastDetectTime) >= detectInterval) {
       lastVideoTime = video.currentTime;
+      lastDetectTime = now;
       runDetection();
     }
 
@@ -1031,7 +1248,9 @@
 
     render();
 
-    if (now - lastHud > 110) {
+    // HUD refresh (throttled; slower on low power)
+    const hudInterval = LOW_POWER ? 200 : 110;
+    if (now - lastHud > hudInterval) {
       lastHud = now;
       updateHUD();
     }
@@ -1145,7 +1364,7 @@
         t.alpha = Math.min(1, t.alpha + 0.22);
       }
 
-      // Lock chime: sustained high confidence
+      // Sustained high-confidence lock chime
       if (t.score > 0.7) {
         if (t.lockCandidateAt === null) t.lockCandidateAt = now;
         if (!t.locked && now - t.lockCandidateAt > 900) {
@@ -1173,58 +1392,79 @@
      ========================================================= */
   function render() {
     if (!W || !H) return;
+
+    // Cap overlay redraw rate on low power (~30 fps max)
+    const now = performance.now();
+    if (LOW_POWER) {
+      if (now - lastRenderTime < 33) return;
+      lastRenderTime = now;
+    }
+
     ctx.clearRect(0, 0, W, H);
 
-    // Grid
-    ctx.save();
-    ctx.strokeStyle = 'rgba(85,224,255,0.06)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    const step = 54;
-    for (let x = 0; x <= W; x += step) { ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); }
-    for (let y = 0; y <= H; y += step) { ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); }
-    ctx.stroke();
-    ctx.restore();
+    // --- Decorative grid (skipped on low power) ---
+    if (!LOW_POWER) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(85,224,255,0.06)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      const step = 54;
+      for (let x = 0; x <= W; x += step) { ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); }
+      for (let y = 0; y <= H; y += step) { ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); }
+      ctx.stroke();
+      ctx.restore();
+    }
 
-    // Scan sweep
-    scanPos += 0.0042;
+    // --- Scan sweep ---
+    scanPos += LOW_POWER ? 0.0025 : 0.0042;
     if (scanPos > 1) scanPos = 0;
     const sy = scanPos * H;
-    const grad = ctx.createLinearGradient(0, sy - 150, 0, sy + 3);
-    grad.addColorStop(0.00, 'rgba(85,224,255,0)');
-    grad.addColorStop(0.72, 'rgba(85,224,255,0.05)');
-    grad.addColorStop(0.95, 'rgba(85,224,255,0.20)');
-    grad.addColorStop(1.00, 'rgba(85,224,255,0.40)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, sy - 150, W, 153);
 
-    ctx.save();
-    ctx.shadowColor = 'rgba(85,224,255,0.95)';
-    ctx.shadowBlur = 14;
-    ctx.fillStyle = 'rgba(190,240,255,0.9)';
-    ctx.fillRect(0, sy, W, 1.6);
-    ctx.restore();
+    if (LOW_POWER) {
+      // Cheap version: single line + tiny band
+      ctx.fillStyle = 'rgba(85,224,255,0.12)';
+      ctx.fillRect(0, sy - 24, W, 24);
+      ctx.fillStyle = 'rgba(190,240,255,0.9)';
+      ctx.fillRect(0, sy, W, 1.5);
+    } else {
+      const grad = ctx.createLinearGradient(0, sy - 150, 0, sy + 3);
+      grad.addColorStop(0.00, 'rgba(85,224,255,0)');
+      grad.addColorStop(0.72, 'rgba(85,224,255,0.05)');
+      grad.addColorStop(0.95, 'rgba(85,224,255,0.20)');
+      grad.addColorStop(1.00, 'rgba(85,224,255,0.40)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, sy - 150, W, 153);
 
-    // Frame brackets
+      ctx.save();
+      ctx.shadowColor = 'rgba(85,224,255,0.95)';
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = 'rgba(190,240,255,0.9)';
+      ctx.fillRect(0, sy, W, 1.6);
+      ctx.restore();
+    }
+
+    // --- Frame brackets (keep on all devices) ---
     drawBrackets(22, 22, W - 44, H - 44, 36, 'rgba(85,224,255,0.55)', 2);
 
-    // Edge ticks
-    ctx.save();
-    ctx.strokeStyle = 'rgba(85,224,255,0.25)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let i = 1; i < 12; i++) {
-      const x = 22 + ((W - 44) / 12) * i;
-      const h = (i % 3 === 0) ? 12 : 6;
-      ctx.moveTo(x, 22); ctx.lineTo(x, 22 + h);
-      ctx.moveTo(x, H - 22); ctx.lineTo(x, H - 22 - h);
+    // --- Edge ticks (skipped on low power) ---
+    if (!LOW_POWER) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(85,224,255,0.25)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = 1; i < 12; i++) {
+        const x = 22 + ((W - 44) / 12) * i;
+        const h = (i % 3 === 0) ? 12 : 6;
+        ctx.moveTo(x, 22); ctx.lineTo(x, 22 + h);
+        ctx.moveTo(x, H - 22); ctx.lineTo(x, H - 22 - h);
+      }
+      ctx.stroke();
+      ctx.restore();
     }
-    ctx.stroke();
-    ctx.restore();
 
-    // Centre reticle
+    // --- Centre reticle ---
     const cx = W / 2, cy = H / 2;
-    const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 420);
+    const pulse = LOW_POWER ? 0.6 : (0.5 + 0.5 * Math.sin(performance.now() / 420));
 
     ctx.save();
     ctx.strokeStyle = 'rgba(85,224,255,' + (0.30 + pulse * 0.30) + ')';
@@ -1242,7 +1482,7 @@
     ctx.stroke();
     ctx.restore();
 
-    // Face boxes (transformed to match video rotation / mirror / cover)
+    // --- Face boxes ---
     if (boxesOn && video.videoWidth > 0) {
       for (const t of tracks) {
         if (t.alpha <= 0.01) continue;
@@ -1280,17 +1520,16 @@
     // Corner brackets
     const arm = Math.min(26, Math.max(10, Math.min(pw, ph) * 0.32));
     ctx.shadowColor = 'rgba(85,224,255,0.9)';
-    ctx.shadowBlur = 16;
+    ctx.shadowBlur = LOW_POWER ? 8 : 16;
     drawBrackets(px, py, pw, ph, arm, 'rgba(85,224,255,0.95)', 2);
 
     // Sweep line inside box
     const sweepPos = ((performance.now() / 1400) % 1);
-    ctx.shadowBlur = 8;
+    ctx.shadowBlur = 0;
     ctx.fillStyle = 'rgba(85,224,255,0.35)';
     ctx.fillRect(px, py + ph * sweepPos, pw, 1);
 
     // Label
-    ctx.shadowBlur = 0;
     const conf = Math.round(t.score * 100);
     const label = (t.locked ? '◉ ' : '') + 'FACE ' + conf + '%';
 
@@ -1338,6 +1577,102 @@
     ctx.moveTo(x + len, y + h);       ctx.lineTo(x, y + h);       ctx.lineTo(x, y + h - len);
     ctx.stroke();
     ctx.restore();
+  }
+
+  /* =========================================================
+     PHOTO CAPTURE
+     =========================================================
+     Composites video (with all transforms baked in) plus
+     overlay canvas into a stage-sized canvas, then downloads
+     as a JPEG. No upload, no storage — the blob is local.
+     ========================================================= */
+  function capturePhoto() {
+    if (photoBusy) return;
+    if (!video.videoWidth || !video.videoHeight) {
+      toast('NO FRAME TO CAPTURE', 1800);
+      return;
+    }
+
+    photoBusy = true;
+    sfx.shutter();
+    triggerFlash();
+
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+
+    // Create photo canvas at stage size × DPR
+    const c = document.createElement('canvas');
+    c.width  = Math.round(W * DPR);
+    c.height = Math.round(H * DPR);
+    const cx = c.getContext('2d');
+    cx.scale(DPR, DPR);
+
+    // --- 1. Draw the video with cover + zoom + rotation + mirror ---
+    cx.save();
+    cx.translate(W / 2, H / 2);
+    if (mirrorOn) cx.scale(-1, 1);
+    cx.rotate(rotAngle * Math.PI / 180);
+
+    const S = getRotScale() * getDigitalZoom();
+    cx.scale(S, S);
+
+    const coverScale = Math.max(W / vw, H / vh);
+    const dw = vw * coverScale;
+    const dh = vh * coverScale;
+    cx.drawImage(video, -dw / 2, -dh / 2, dw, dh);
+    cx.restore();
+
+    // --- 2. Composite the overlay (face boxes, brackets) on top ---
+    cx.setTransform(1, 0, 0, 1, 0, 0);
+    cx.drawImage(overlay, 0, 0, c.width, c.height);
+
+    // --- 3. Export as JPEG ---
+    const filename = 'spectre_photo_' + Date.now() + '.jpg';
+
+    if (c.toBlob) {
+      c.toBlob(function (blob) {
+        if (!blob) {
+          photoBusy = false;
+          toast('CAPTURE FAILED', 2000);
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+        photoBusy = false;
+        toast('PHOTO SAVED — ' + filename, 2400);
+      }, 'image/jpeg', 0.92);
+    } else {
+      // Very old fallback
+      try {
+        const url = c.toDataURL('image/jpeg', 0.92);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        photoBusy = false;
+        toast('PHOTO SAVED — ' + filename, 2400);
+      } catch (e) {
+        photoBusy = false;
+        toast('CAPTURE FAILED', 2000);
+      }
+    }
+
+    addEvent('PHOTO CAPTURED');
+  }
+
+  let flashTimer = null;
+  function triggerFlash() {
+    flashEl.classList.add('active');
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(function () {
+      flashEl.classList.remove('active');
+    }, 110);
   }
 
   /* =========================================================
@@ -1391,9 +1726,6 @@
   function toggleSound(btn) {
     soundOn = !soundOn;
     btn.classList.toggle('active', soundOn);
-
-    // Play a short confirm tone regardless of the new state,
-    // so the user gets feedback on both toggles.
     if (soundOn) tone(880, 0.05, 0.020, 'sine', 0, true);
     else         tone(660, 0.05, 0.020, 'sine', 0, true);
   }
@@ -1430,43 +1762,76 @@
 
   document.querySelector('.controls').addEventListener('click', function (e) {
     const btn = e.target.closest('button[data-act]');
-    if (!btn) return;
+    if (!btn || btn.disabled) return;
 
     switch (btn.dataset.act) {
-      case 'start':
-        if (!stream) startFlow(false);
-        break;
-      case 'stop':
-        stopCamera();
-        break;
-      case 'boxes':
-        toggleBoxes(btn);
-        break;
-      case 'mirror':
-        toggleMirror(btn);
-        break;
-      case 'rotate':
-        rotateCamera(btn);
-        break;
-      case 'sound':
-        toggleSound(btn);
-        break;
-      case 'fullscreen':
-        toggleFullscreen();
-        break;
-      case 'reset':
-        resetStats();
-        break;
+      case 'start':  if (!stream) startFlow(false); break;
+      case 'stop':   stopCamera(); break;
+      case 'photo':  capturePhoto(); break;
+      case 'boxes':  toggleBoxes(btn); break;
+      case 'mirror': toggleMirror(btn); break;
+      case 'rotate': rotateCamera(btn); break;
+      case 'sound':  toggleSound(btn); break;
+      case 'fullscreen': toggleFullscreen(); break;
+      case 'reset':  resetStats(); break;
     }
   });
 
-  $('thresholdSlider').addEventListener('input', function (e) {
+  // Zoom buttons live in the bottom-right panel (not inside .controls)
+  document.querySelector('.zoom-row').addEventListener('click', function (e) {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    if (btn.dataset.act === 'zoom-in')  zoomIn();
+    if (btn.dataset.act === 'zoom-out') zoomOut();
+  });
+
+  threshSlider.addEventListener('input', function (e) {
     currentThreshold = parseFloat(e.target.value);
     $('vThresh').textContent = currentThreshold.toFixed(2);
     sfx.click();
   });
 
+  zoomSlider.addEventListener('input', function (e) {
+    const val = parseFloat(e.target.value);
+    if (Math.abs(val - zoomLevel) > 0.01) {
+      setZoom(val);
+    }
+  });
+
   startBtn.addEventListener('click', function () { startFlow(true); });
+
+  /* =========================================================
+     PINCH-TO-ZOOM (touch devices)
+     ========================================================= */
+  let pinchStartDist = 0;
+  let pinchStartZoom = 1;
+
+  stage.addEventListener('touchstart', function (e) {
+    if (e.touches.length === 2 && running) {
+      e.preventDefault();
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchStartDist = Math.hypot(dx, dy);
+      pinchStartZoom = zoomLevel;
+    }
+  }, { passive: false });
+
+  stage.addEventListener('touchmove', function (e) {
+    if (e.touches.length === 2 && pinchStartDist > 0 && running) {
+      e.preventDefault();
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.hypot(dx, dy);
+      const scale = dist / pinchStartDist;
+      setZoom(pinchStartZoom * scale);
+    }
+  }, { passive: false });
+
+  stage.addEventListener('touchend', function (e) {
+    if (e.touches.length < 2) {
+      pinchStartDist = 0;
+    }
+  });
 
   /* =========================================================
      KEYBOARD SHORTCUTS
@@ -1474,12 +1839,26 @@
   window.addEventListener('keydown', function (e) {
     if (!running) return;
     switch (e.key.toLowerCase()) {
+      case 'p': capturePhoto(); break;
       case 'm': document.querySelector('[data-act="mirror"]').click(); break;
       case 'b': document.querySelector('[data-act="boxes"]').click(); break;
       case 'r': document.querySelector('[data-act="rotate"]').click(); break;
       case 's': document.querySelector('[data-act="sound"]').click(); break;
       case 'f': toggleFullscreen(); break;
       case 'escape': stopCamera(); break;
+    }
+  });
+
+  /* =========================================================
+     VISIBILITY — pause loop when tab hidden
+     ========================================================= */
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    } else if (running) {
+      fpsTimer = performance.now();
+      frameCount = 0;
+      rafId = requestAnimationFrame(loop);
     }
   });
 
