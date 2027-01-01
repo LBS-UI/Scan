@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+<title>SPECTRE // VR Recon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --accent:      #55e0ff;
+    --accent-dim:  rgba(85,224,255,.30);
+    --red:         #ff3b3b;
+    --amber:       #ffb545;
+    --green:       #00ff9c;
+  }
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html, body{
+    height:100%; background:#000; overflow:hidden;
+    font-family:"Share Tech Mono", ui-monospace, monospace;
+    color:var(--accent);
+    -webkit-font-smoothing:antialiased;
+    user-select:none; -webkit-tap-highlight-color:transparent;
+    touch-action:none;
+  }
+
+  /* ---------- STEREO STAGE ---------- */
+  #vr-stage{
+    position:fixed; inset:0;
+    display:flex;
+    background:#000;
+  }
+  .eye{
+    position:relative;
+    flex:1;
+    overflow:hidden;
+    background:#000;
+  }
+  .eye:first-child{
+    border-right:1px solid rgba(85,224,255,0.18);
+  }
+  .eye-video{
+    position:absolute; inset:0;
+    width:100%; height:100%;
+    object-fit:cover;
+    background:#000;
+    transform-origin:50% 50%;
+    will-change:transform;
+  }
+  .eye-canvas{
+    position:absolute; inset:0;
+    width:100%; height:100%;
+    pointer-events:none;
+    z-index:2;
+  }
+
+  /* scanline + vignette per eye */
+  .eye-scan{
+    position:absolute; inset:0; pointer-events:none; z-index:3;
+    background: repeating-linear-gradient(to bottom,
+      rgba(0,0,0,.18) 0px, rgba(0,0,0,.18) 1px,
+      transparent 1px, transparent 3px);
+    opacity:.6;
+  }
+  .eye-vignette{
+    position:absolute; inset:0; pointer-events:none; z-index:4;
+    background: radial-gradient(ellipse 78% 72% at 50% 50%,
+      rgba(0,0,0,0) 42%, rgba(0,0,0,.5) 80%, rgba(0,0,0,.88) 100%);
+  }
+
+  /* per-eye HUD */
+  .eye-hud{
+    position:absolute; top:14px; left:14px; right:14px;
+    z-index:5; pointer-events:none;
+    font-size:9px; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--accent);
+    opacity:.85;
+    text-shadow: 0 0 8px rgba(85,224,255,0.7);
+    display:flex; flex-direction:column; gap:3px;
+  }
+  .eye-hud .row{
+    display:flex; justify-content:space-between;
+    padding: 2px 0;
+  }
+  .eye-hud b{ font-weight:400; color:#c9f2ff; }
+
+  /* reticle */
+  .eye-reticle{
+    position:absolute; top:50%; left:50%;
+    transform: translate(-50%, -50%);
+    width:24px; height:24px;
+    z-index:5; pointer-events:none;
+  }
+  .eye-reticle::before,
+  .eye-reticle::after{
+    content:""; position:absolute;
+    background: rgba(85,224,255,0.55);
+    box-shadow: 0 0 6px rgba(85,224,255,0.8);
+  }
+  .eye-reticle::before{
+    top:50%; left:0; right:0; height:1px;
+    transform: translateY(-50%);
+  }
+  .eye-reticle::after{
+    left:50%; top:0; bottom:0; width:1px;
+    transform: translateX(-50%);
+  }
+
+  /* ---------- CONTROLS (top bar, spanning full width) ---------- */
+  #vr-controls{
+    position:fixed;
+    top:0; left:0; right:0;
+    z-index:20;
+    display:flex;
+    gap:0;
+    background: rgba(4,16,22,0.82);
+    border-bottom:1px solid rgba(85,224,255,0.35);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+  #vr-controls button{
+    flex:1;
+    padding:14px 6px;
+    font-family:inherit;
+    font-size:11px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:#a9e9ff;
+    background: transparent;
+    border:none;
+    border-right:1px solid rgba(85,224,255,0.15);
+    cursor:pointer;
+    transition: background 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+    min-height:44px;
+  }
+  #vr-controls button:last-child{ border-right:none; }
+  #vr-controls button:active{ background: rgba(85,224,255,0.25); color:#eaf9ff; }
+  #vr-controls button.active{
+    background: rgba(85,224,255,0.20);
+    color:#eaf9ff;
+  }
+  #vr-controls button.danger{ color:#ff9a9a; }
+  #vr-controls button.danger:active{ background: rgba(255,59,59,0.22); }
+  #vr-controls button:disabled{ opacity:0.3; cursor:not-allowed; }
+
+  #vr-toast{
+    position:fixed;
+    top:70px; left:50%;
+    transform: translateX(-50%) translateY(-6px);
+    background: rgba(4,20,28,0.92);
+    border:1px solid var(--accent-dim);
+    color:#c9f2ff;
+    font-size:10px; letter-spacing:.14em; text-transform:uppercase;
+    padding:8px 16px;
+    opacity:0; pointer-events:none;
+    transition: opacity .3s ease, transform .3s ease;
+    z-index:25; max-width:80vw; text-align:center;
+    border-radius:4px;
+  }
+  #vr-toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+  /* ---------- BOOT ---------- */
+  #vr-boot{
+    position:fixed; inset:0; z-index:40;
+    display:flex; align-items:center; justify-content:center;
+    background: radial-gradient(circle at 50% 45%, #04141c 0%, #000 70%);
+    transition: opacity .5s ease, visibility .5s; padding:20px;
+  }
+  #vr-boot.hidden{ opacity:0; visibility:hidden; pointer-events:none; }
+  .vr-boot-box{
+    width: min(480px, 100%);
+    border:1px solid var(--accent-dim);
+    background: rgba(3,14,20,0.78);
+    padding:28px 24px; text-align:center;
+    box-shadow: 0 0 60px rgba(85,224,255,0.12);
+    position:relative;
+  }
+  .vr-boot-box::before, .vr-boot-box::after{
+    content:""; position:absolute; width:18px; height:18px;
+  }
+  .vr-boot-box::before{ top:-1px; left:-1px;
+    border-top:2px solid var(--accent); border-left:2px solid var(--accent); }
+  .vr-boot-box::after{ bottom:-1px; right:-1px;
+    border-bottom:2px solid var(--accent); border-right:2px solid var(--accent); }
+  .vr-logo{
+    font-size:32px; letter-spacing:.32em; color:#eaf9ff;
+    text-shadow: 0 0 24px rgba(85,224,255,0.85);
+    margin-bottom:4px;
+  }
+  .vr-sub{ font-size:9px; letter-spacing:.22em; opacity:.6; margin-bottom:20px; }
+  .vr-hint-box{
+    font-size:10px; letter-spacing:.1em; line-height:1.8;
+    opacity:.72; text-align:left; margin-bottom:20px;
+    padding: 10px 14px;
+    border-left: 2px solid rgba(85,224,255,0.3);
+    background: rgba(85,224,255,0.04);
+  }
+  #vrStartBtn{
+    font-family:inherit;
+    font-size:13px; letter-spacing:.22em; text-transform:uppercase;
+    color:#001318;
+    background: var(--accent);
+    border:none;
+    padding:14px 30px; cursor:pointer;
+    transition: all .2s ease;
+    box-shadow: 0 0 24px rgba(85,224,255,0.45);
+    width:100%;
+    border-radius:4px;
+  }
+  #vrStartBtn:disabled{ opacity:.4; cursor:wait; }
+  .vr-foot{
+    font-size:8px; letter-spacing:.12em;
+    opacity:.42; margin-top:14px; line-height:1.6;
+  }
+  #vrError{
+    margin-top:12px; font-size:9px; color:#ff9a9a;
+    letter-spacing:.06em; line-height:1.6;
+    display:none; text-align:left;
+  }
+  #vrError.show{ display:block; }
+
+  /* Low power */
+  body.low-power .eye-scan{ opacity:.35; }
+</style>
+</head>
+<body>
+
+<!-- ================= STEREO STAGE ================= -->
+<div id="vr-stage">
+  <div class="eye" id="eyeLeft">
+    <video class="eye-video" id="videoLeft" autoplay muted playsinline></video>
+    <canvas class="eye-canvas" id="canvasLeft"></canvas>
+    <div class="eye-scan"></div>
+    <div class="eye-vignette"></div>
+    <div class="eye-hud">
+      <div class="row"><span>FPS</span><b id="eLFps">0</b></div>
+      <div class="row"><span>FACES</span><b id="eLFaces">0</b></div>
+      <div class="row"><span>RES</span><b id="eLRes">—</b></div>
+    </div>
+    <div class="eye-reticle"></div>
+  </div>
+  <div class="eye" id="eyeRight">
+    <video class="eye-video" id="videoRight" autoplay muted playsinline></video>
+    <canvas class="eye-canvas" id="canvasRight"></canvas>
+    <div class="eye-scan"></div>
+    <div class="eye-vignette"></div>
+    <div class="eye-hud">
+      <div class="row"><span>CAM</span><b id="eRCam">BACK</b></div>
+      <div class="row"><span>CONF</span><b id="eRConf">0%</b></div>
+      <div class="row"><span>DETECT</span><b id="eRDetect">0ms</b></div>
+    </div>
+    <div class="eye-reticle"></div>
+  </div>
+</div>
+
+<!-- ================= CONTROLS ================= -->
+<div id="vr-controls">
+  <button data-vr="photo">◉ Photo</button>
+  <button data-vr="switch" id="btnSwitch" disabled>↔ Switch</button>
+  <button data-vr="boxes" class="active">▦ Boxes</button>
+  <button data-vr="stop" class="danger" id="btnStop" disabled>■ Stop</button>
+</div>
+
+<div id="vr-toast"></div>
+
+<!-- ================= BOOT ================= -->
+<div id="vr-boot">
+  <div class="vr-boot-box">
+    <div class="vr-logo">SPECTRE</div>
+    <div class="vr-sub">VR RECONNAISSANCE // v6.0</div>
+    <div class="vr-hint-box">
+      ▸ Rear camera by default<br>
+      ▸ Split-screen stereo view<br>
+      ▸ Place phone in VR headset after starting<br>
+      ▸ Controls at top of screen<br>
+      ▸ Tap video to hide/show HUD
+    </div>
+    <button id="vrStartBtn">▶ Start Camera</button>
+    <div class="vr-foot">
+      Requires HTTPS or localhost · No data uploaded
+    </div>
+    <div id="vrError"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* =========================================================
+     ELEMENTS
+     ========================================================= */
+  const $ = id => document.getElementById(id);
+
+  const vrStage     = $('vr-stage');
+  const eyeLeft     = $('eyeLeft');
+  const eyeRight    = $('eyeRight');
+  const videoLeft   = $('videoLeft');
+  const videoRight  = $('videoRight');
+  const canvasLeft  = $('canvasLeft');
+  const canvasRight = $('canvasRight');
+  const ctxLeft     = canvasLeft.getContext('2d');
+  const ctxRight    = canvasRight.getContext('2d');
+
+  const vrBoot      = $('vr-boot');
+  const vrStartBtn  = $('vrStartBtn');
+  const vrError     = $('vrError');
+  const vrToast     = $('vr-toast');
+  const btnSwitch   = $('btnSwitch');
+  const btnStop     = $('btnStop');
+  const vrControls  = $('vr-controls');
+
+  /* =========================================================
+     MODEL RESOURCES
+     ========================================================= */
+  const BUNDLE_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
+  const WASM_URL   = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
+  const MODEL_URL  = 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
+
+  /* =========================================================
+     LOW-POWER DETECTION
+     ========================================================= */
+  const isMobileUA = /Mobi|Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+  const isNarrow = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
+  const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const cores = navigator.hardwareConcurrency || 4;
+  const LOW_POWER = isMobileUA || isNarrow || prefersReducedMotion || cores <= 2;
+  if (LOW_POWER) document.body.classList.add('low-power');
+
+  /* =========================================================
+     STATE
+     ========================================================= */
+  // Per-eye dimensions
+  let EW = 0, EH = 0;       // eye width, eye height (CSS px)
+  let DPR = 1;
+
+  let stream = null;
+  let running = false;
+  let rafId = null;
+  let detecting = false;
+  let detector = null;
+  let modelLoaded = false;
+  let modelError = null;
+
+  let currentFacing = 'environment';
+  let mirrorOn = false;
+  let boxesOn = true;
+
+  let lastVideoTime = -1;
+  let lastDetectMs = 0;
+  let lastDetectTime = 0;
+
+  let fps = 0;
+  let frameCount = 0;
+  let fpsTimer = performance.now();
+
+  let tracks = [];
+  let nextTrackId = 1;
+  let scanPos = 0;
+  let lastHud = 0;
+
+  let photoBusy = false;
+  let switchingCamera = false;
+
+  const clamp = (v,a,b) => Math.min(b, Math.max(a,v));
+
+  /* =========================================================
+     TOAST
+     ========================================================= */
+  let toastTimer = null;
+  function toast(msg, ms){
+    vrToast.textContent = msg;
+    vrToast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=>vrToast.classList.remove('show'), ms || 2200);
+  }
+
+  /* =========================================================
+     RESIZE — per-eye canvases
+     ========================================================= */
+  function resize(){
+    const rL = eyeLeft.getBoundingClientRect();
+    const rR = eyeRight.getBoundingClientRect();
+    DPR = Math.min(window.devicePixelRatio || 1, LOW_POWER ? 1 : 2);
+    EW = Math.max(1, Math.round(rL.width));
+    EH = Math.max(1, Math.round(rL.height));
+
+    canvasLeft.width  = Math.round(rL.width * DPR);
+    canvasLeft.height = Math.round(rL.height * DPR);
+    canvasRight.width = Math.round(rR.width * DPR);
+    canvasRight.height = Math.round(rR.height * DPR);
+
+    ctxLeft.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctxRight.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    applyVideoTransform();
+  }
+  let resizeTimer = null;
+  function scheduleResize(){
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(resize, 120);
+  }
+  window.addEventListener('resize', scheduleResize);
+  window.addEventListener('orientationchange', ()=>setTimeout(resize, 300));
+
+  /* =========================================================
+     COORDINATE MAPPING (per-eye)
+     ========================================================= */
+  function applyVideoTransform(){
+    const m = mirrorOn ? -1 : 1;
+    const tf = 'scaleX(' + m + ')';
+    videoLeft.style.transform = tf;
+    videoRight.style.transform = tf;
+  }
+
+  function videoToEye(vx, vy, ew, eh, vw, vh){
+    if (!vw || !vh) return { x:0, y:0 };
+    const coverScale = Math.max(ew/vw, eh/vh);
+    const ox = (ew - vw*coverScale)/2;
+    const oy = (eh - vh*coverScale)/2;
+    const rx = ox + vx*coverScale;
+    const ry = oy + vy*coverScale;
+    if (!mirrorOn) return { x: rx, y: ry };
+    return { x: ew - rx, y: ry };
+  }
+
+  /* =========================================================
+     MODEL LOADING
+     ========================================================= */
+  async function loadModel(){
+    if (modelLoaded) return;
+
+    let mod;
+    try { mod = await import(BUNDLE_URL); }
+    catch(e){ modelError = 'AI library failed to load.'; throw new Error(modelError); }
+
+    let fileset;
+    try { fileset = await mod.FilesetResolver.forVisionTasks(WASM_URL); }
+    catch(e){ modelError = 'WASM runtime failed to load.'; throw new Error(modelError); }
+
+    const options = {
+      baseOptions: { modelAssetPath: MODEL_URL, delegate: 'GPU' },
+      runningMode: 'VIDEO',
+      minDetectionConfidence: 0.1
+    };
+
+    try {
+      detector = await mod.FaceDetector.createFromOptions(fileset, options);
+    } catch(gpuErr){
+      try {
+        options.baseOptions.delegate = 'CPU';
+        detector = await mod.FaceDetector.createFromOptions(fileset, options);
+      } catch(cpuErr){
+        modelError = 'Face detector failed to initialize.';
+        throw new Error(modelError);
+      }
+    }
+    modelLoaded = true;
+    modelError = null;
+  }
+
+  /* =========================================================
+     CAMERA
+     ========================================================= */
+  async function openCameraByFacing(facing, iw, ih){
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { exact: facing }, width: { ideal: iw }, height: { ideal: ih } },
+        audio: false
+      });
+      return { stream: s, facing };
+    } catch(exactErr){
+      const s = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: facing, width: { ideal: iw }, height: { ideal: ih } },
+        audio: false
+      });
+      return { stream: s, facing };
+    }
+  }
+
+  // Both videos get the same stream — browser decodes once, displays twice
+  function assignStreamToVideos(s){
+    videoLeft.srcObject = s;
+    videoRight.srcObject = s;
+  }
+
+  async function waitForVideoReady(v){
+    if (v.videoWidth) return;
+    await new Promise(res => {
+      const onReady = () => { v.removeEventListener('loadedmetadata', onReady); res(); };
+      v.addEventListener('loadedmetadata', onReady);
+      setTimeout(res, 1500);
+    });
+  }
+
+  async function startCamera(){
+    if (stream) return;
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      throw new Error('getUserMedia unavailable. Use HTTPS or localhost.');
+    }
+
+    const iw = LOW_POWER ? 640 : 1280;
+    const ih = LOW_POWER ? 480 : 720;
+
+    let result = null;
+    try { result = await openCameraByFacing('environment', iw, ih); }
+    catch(e1){
+      try { result = await openCameraByFacing('user', iw, ih); }
+      catch(e2){
+        const name = (e2 && e2.name) || 'Error';
+        if (name === 'NotAllowedError' || name === 'PermissionDeniedError')
+          throw new Error('Camera permission denied.');
+        if (name === 'NotFoundError' || name === 'DevicesNotFoundError')
+          throw new Error('No camera device found.');
+        if (name === 'NotReadableError')
+          throw new Error('Camera busy — another app may be using it.');
+        throw new Error('Camera access failed: ' + name);
+      }
+    }
+
+    stream = result.stream;
+    currentFacing = result.facing;
+    mirrorOn = (currentFacing === 'user');
+    applyVideoTransform();
+
+    assignStreamToVideos(stream);
+
+    try { await Promise.all([videoLeft.play(), videoRight.play()]); }
+    catch(e){ /* one may fail, still try */ }
+
+    await waitForVideoReady(videoLeft);
+    await waitForVideoReady(videoRight);
+
+    resize();
+  }
+
+  async function switchCamera(){
+    if (!stream || switchingCamera) return;
+    switchingCamera = true;
+    btnSwitch.disabled = true;
+
+    const newFacing = currentFacing === 'environment' ? 'user' : 'environment';
+    const iw = LOW_POWER ? 640 : 1280;
+    const ih = LOW_POWER ? 480 : 720;
+
+    try {
+      const result = await openCameraByFacing(newFacing, iw, ih);
+      stream.getTracks().forEach(t => t.stop());
+      stream = result.stream;
+      currentFacing = result.facing;
+      mirrorOn = (currentFacing === 'user');
+      applyVideoTransform();
+
+      assignStreamToVideos(stream);
+      try { await Promise.all([videoLeft.play(), videoRight.play()]); } catch(e){}
+      await waitForVideoReady(videoLeft);
+      await waitForVideoReady(videoRight);
+
+      tracks = [];
+      resize();
+      toast('CAMERA: ' + (currentFacing === 'environment' ? 'BACK' : 'FRONT'), 1500);
+    } catch(err){
+      toast('NO OTHER CAMERA', 2000);
+    } finally {
+      switchingCamera = false;
+      btnSwitch.disabled = false;
+    }
+  }
+
+  function stopCamera(){
+    running = false;
+    if (rafId){ cancelAnimationFrame(rafId); rafId = null; }
+    if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; }
+    videoLeft.srcObject = null;
+    videoRight.srcObject = null;
+    tracks = [];
+    ctxLeft.clearRect(0, 0, canvasLeft.width, canvasLeft.height);
+    ctxRight.clearRect(0, 0, canvasRight.width, canvasRight.height);
+    btnStop.disabled = true;
+    btnSwitch.disabled = true;
+    toast('CAMERA STOPPED', 1500);
+  }
+
+  /* =========================================================
+     START FLOW
+     ========================================================= */
+  async function startFlow(){
+    vrStartBtn.disabled = true;
+    vrStartBtn.textContent = '◌ INITIALIZING…';
+    vrError.classList.remove('show');
+    vrError.textContent = '';
+
+    try {
+      await startCamera();
+      if (!modelLoaded) await loadModel();
+
+      vrBoot.classList.add('hidden');
+      btnStop.disabled = false;
+      btnSwitch.disabled = false;
+
+      startDetection();
+      toast('READY — PLACE IN HEADSET', 2600);
+    } catch(err){
+      if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; }
+      videoLeft.srcObject = null;
+      videoRight.srcObject = null;
+
+      const msg = (err && err.message) ? err.message : 'Init failed.';
+      vrError.textContent = '⚠ ' + msg;
+      vrError.classList.add('show');
+      vrStartBtn.disabled = false;
+      vrStartBtn.textContent = '▶ Retry';
+    }
+  }
+
+  /* =========================================================
+     DETECTION LOOP
+     ========================================================= */
+  function startDetection(){
+    running = true;
+    lastVideoTime = -1;
+    lastDetectTime = 0;
+    fpsTimer = performance.now();
+    frameCount = 0;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function loop(){
+    if (!running) return;
+    rafId = requestAnimationFrame(loop);
+
+    if (videoLeft.readyState < 2 || !videoLeft.videoWidth) return;
+
+    const now = performance.now();
+
+    frameCount++;
+    if (now - fpsTimer >= 500){
+      fps = Math.round((frameCount*1000)/(now-fpsTimer));
+      frameCount = 0;
+      fpsTimer = now;
+    }
+
+    const detectInterval = LOW_POWER ? 120 : 0;
+    if (detector && videoLeft.currentTime !== lastVideoTime &&
+        (now - lastDetectTime) >= detectInterval){
+      lastVideoTime = videoLeft.currentTime;
+      lastDetectTime = now;
+      runDetection();
+    }
+
+    updateTracks();
+    render();
+
+    const hudInterval = LOW_POWER ? 220 : 130;
+    if (now - lastHud > hudInterval){
+      lastHud = now;
+      updateHUD();
+    }
+  }
+
+  function runDetection(){
+    if (detecting || !detector) return;
+    detecting = true;
+    const t0 = performance.now();
+    let result;
+    try {
+      result = detector.detectForVideo(videoLeft, performance.now());
+    } catch(e){
+      detecting = false;
+      return;
+    }
+    if (result && typeof result.then === 'function'){
+      result.then(r => {
+        lastDetectMs = performance.now() - t0;
+        processDetections((r && r.detections) || []);
+        detecting = false;
+      }).catch(() => { detecting = false; });
+    } else {
+      lastDetectMs = performance.now() - t0;
+      processDetections((result && result.detections) || []);
+      detecting = false;
+    }
+  }
+
+  function processDetections(detections){
+    for (const t of tracks) t.matched = false;
+
+    for (const det of detections){
+      const box = det.boundingBox;
+      if (!box) continue;
+
+      const score = (det.categories && det.categories[0] && typeof det.categories[0].score === 'number')
+        ? det.categories[0].score : 0;
+      if (score < 0.5) continue;
+
+      const dcx = box.originX + box.width/2;
+      const dcy = box.originY + box.height/2;
+
+      let best = null, bestDist = Infinity;
+      for (const t of tracks){
+        if (t.matched) continue;
+        const tcx = t.box.x + t.box.width/2;
+        const tcy = t.box.y + t.box.height/2;
+        const dist = Math.hypot(dcx - tcx, dcy - tcy);
+        if (dist < bestDist){ bestDist = dist; best = t; }
+      }
+      const limit = Math.max(box.width, box.height) * 0.9;
+
+      if (best && bestDist < limit){
+        best.matched = true;
+        best.missed = 0;
+        const k = 0.45;
+        best.box.x += (box.originX - best.box.x)*k;
+        best.box.y += (box.originY - best.box.y)*k;
+        best.box.width += (box.width - best.box.width)*k;
+        best.box.height += (box.height - best.box.height)*k;
+        best.score += (score - best.score)*0.3;
+      } else {
+        tracks.push({
+          id: nextTrackId++,
+          box: { x: box.originX, y: box.originY, width: box.width, height: box.height },
+          score: score,
+          alpha: 0, missed: 0, matched: true
+        });
+      }
+    }
+  }
+
+  function updateTracks(){
+    let leaves = 0;
+    for (const t of tracks){
+      if (!t.matched){
+        t.missed++;
+        if (t.missed > 5) t.alpha = Math.max(0, t.alpha - 0.12);
+      } else {
+        t.alpha = Math.min(1, t.alpha + 0.22);
+      }
+      if (t.alpha <= 0.01 && t.missed > 8) leaves++;
+    }
+    if (leaves > 0){
+      tracks = tracks.filter(t => !(t.alpha <= 0.01 && t.missed > 8));
+    }
+  }
+
+  /* =========================================================
+     RENDERING (per-eye)
+     ========================================================= */
+  function render(){
+    if (!EW || !EH) return;
+
+    const now = performance.now();
+    if (LOW_POWER && now - (render._last || 0) < 33) return;
+    render._last = now;
+
+    // Left eye
+    renderEye(ctxLeft, EW, EH, videoLeft);
+    // Right eye (same content, same mapping)
+    renderEye(ctxRight, EW, EH, videoRight);
+
+    scanPos += LOW_POWER ? 0.0025 : 0.0042;
+    if (scanPos > 1) scanPos = 0;
+  }
+
+  function renderEye(ctx, ew, eh, vid){
+    ctx.clearRect(0, 0, ew, eh);
+
+    const vw = vid.videoWidth, vh = vid.videoHeight;
+    if (!vw || !vh) return;
+
+    // Scan sweep
+    const sy = scanPos * eh;
+    if (LOW_POWER){
+      ctx.fillStyle = 'rgba(85,224,255,0.10)';
+      ctx.fillRect(0, sy-18, ew, 18);
+      ctx.fillStyle = 'rgba(190,240,255,0.85)';
+      ctx.fillRect(0, sy, ew, 1.2);
+    } else {
+      const grad = ctx.createLinearGradient(0, sy-120, 0, sy+3);
+      grad.addColorStop(0, 'rgba(85,224,255,0)');
+      grad.addColorStop(0.72, 'rgba(85,224,255,0.05)');
+      grad.addColorStop(0.95, 'rgba(85,224,255,0.18)');
+      grad.addColorStop(1, 'rgba(85,224,255,0.38)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, sy-120, ew, 123);
+      ctx.save();
+      ctx.shadowColor = 'rgba(85,224,255,0.9)';
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = 'rgba(190,240,255,0.9)';
+      ctx.fillRect(0, sy, ew, 1.4);
+      ctx.restore();
+    }
+
+    // Brackets per eye
+    drawBrackets(ctx, 10, 10, ew-20, eh-20, 20, 'rgba(85,224,255,0.4)', 1.2);
+
+    // Face boxes
+    if (boxesOn){
+      for (const t of tracks){
+        if (t.alpha <= 0.01) continue;
+        drawFaceBox(ctx, t, ew, eh, vw, vh);
+      }
+    }
+  }
+
+  function drawFaceBox(ctx, t, ew, eh, vw, vh){
+    const p1 = videoToEye(t.box.x, t.box.y, ew, eh, vw, vh);
+    const p2 = videoToEye(t.box.x + t.box.width, t.box.y, ew, eh, vw, vh);
+    const p3 = videoToEye(t.box.x + t.box.width, t.box.y + t.box.height, ew, eh, vw, vh);
+    const p4 = videoToEye(t.box.x, t.box.y + t.box.height, ew, eh, vw, vh);
+
+    const minX = Math.min(p1.x, p2.x, p3.x, p4.x);
+    const maxX = Math.max(p1.x, p2.x, p3.x, p4.x);
+    const minY = Math.min(p1.y, p2.y, p3.y, p4.y);
+    const maxY = Math.max(p1.y, p2.y, p3.y, p4.y);
+
+    const bx = minX, by = minY, bw = maxX - minX, bh = maxY - minY;
+    const pad = 8;
+    const px = bx - pad, py = by - pad;
+    const pw = bw + pad*2, ph = bh + pad*2;
+
+    ctx.save();
+    ctx.globalAlpha = t.alpha;
+
+    ctx.fillStyle = 'rgba(85,224,255,0.06)';
+    ctx.fillRect(px, py, pw, ph);
+
+    const arm = Math.min(20, Math.max(8, Math.min(pw, ph)*0.32));
+    ctx.shadowColor = 'rgba(85,224,255,0.9)';
+    ctx.shadowBlur = LOW_POWER ? 6 : 12;
+    drawBrackets(ctx, px, py, pw, ph, arm, 'rgba(85,224,255,0.95)', 1.8);
+
+    const sweepPos = ((performance.now()/1400) % 1);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(85,224,255,0.35)';
+    ctx.fillRect(px, py + ph*sweepPos, pw, 1);
+
+    const conf = Math.round(t.score*100);
+    const label = conf + '%';
+    ctx.font = '600 10px "Share Tech Mono", monospace';
+    const lw = ctx.measureText(label).width + 12;
+    const lh = 15;
+    let lx = clamp(px, 4, ew - lw - 4);
+    let ly = py - lh - 4;
+    if (ly < 4) ly = py + ph + 4;
+
+    ctx.globalAlpha = t.alpha;
+    ctx.fillStyle = 'rgba(4,18,26,0.86)';
+    ctx.fillRect(lx, ly, lw, lh);
+    ctx.strokeStyle = 'rgba(85,224,255,0.85)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(lx+0.5, ly+0.5, lw-1, lh-1);
+    ctx.fillStyle = 'rgba(85,224,255,0.9)';
+    ctx.fillRect(lx, ly, 2.5, lh);
+    ctx.fillStyle = '#c9f2ff';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, lx+8, ly+lh/2+0.5);
+
+    const barY = py + ph + 4;
+    ctx.globalAlpha = t.alpha * 0.9;
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fillRect(px, barY, pw, 2.5);
+    ctx.fillStyle = 'rgba(85,224,255,0.95)';
+    ctx.fillRect(px, barY, pw * clamp(t.score, 0, 1), 2.5);
+
+    ctx.restore();
+  }
+
+  function drawBrackets(ctx, x, y, w, h, len, color, lw){
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lw || 1;
+    ctx.lineCap = 'square';
+    ctx.beginPath();
+    ctx.moveTo(x, y+len); ctx.lineTo(x, y); ctx.lineTo(x+len, y);
+    ctx.moveTo(x+w-len, y); ctx.lineTo(x+w, y); ctx.lineTo(x+w, y+len);
+    ctx.moveTo(x+w, y+h-len); ctx.lineTo(x+w, y+h); ctx.lineTo(x+w-len, y+h);
+    ctx.moveTo(x+len, y+h); ctx.lineTo(x, y+h); ctx.lineTo(x, y+h-len);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* =========================================================
+     PHOTO — capture left eye content (full resolution, no split)
+     ========================================================= */
+  function capturePhoto(){
+    if (photoBusy) return;
+    if (!videoLeft.videoWidth){ toast('NO FRAME', 1500); return; }
+    photoBusy = true;
+
+    const vw = videoLeft.videoWidth, vh = videoLeft.videoHeight;
+
+    // Capture at full video resolution — better quality than the split view
+    const c = document.createElement('canvas');
+    c.width = vw; c.height = vh;
+    const cx = c.getContext('2d');
+
+    cx.save();
+    if (mirrorOn){
+      cx.translate(vw, 0);
+      cx.scale(-1, 1);
+    }
+    cx.drawImage(videoLeft, 0, 0, vw, vh);
+    cx.restore();
+
+    // Overlay boxes scaled to video resolution
+    cx.save();
+    cx.scale(vw / EW, vh / EH);
+    // Redraw boxes at video-resolution overlay
+    // Simpler: just draw the detection boxes directly in video coords
+    for (const t of tracks){
+      if (t.alpha <= 0.01) continue;
+      // Convert track.box (video coords) directly
+      const bx = t.box.x, by = t.box.y, bw = t.box.width, bh = t.box.height;
+      const pad = 8;
+      const px = bx - pad, py = by - pad, pw = bw + pad*2, ph = bh + pad*2;
+
+      cx.save();
+      cx.globalAlpha = t.alpha;
+      cx.strokeStyle = 'rgba(85,224,255,0.95)';
+      cx.lineWidth = 3;
+      const arm = Math.min(30, Math.max(10, Math.min(pw, ph)*0.32));
+      cx.beginPath();
+      cx.moveTo(px, py+arm); cx.lineTo(px, py); cx.lineTo(px+arm, py);
+      cx.moveTo(px+pw-arm, py); cx.lineTo(px+pw, py); cx.lineTo(px+pw, py+arm);
+      cx.moveTo(px+pw, py+ph-arm); cx.lineTo(px+pw, py+ph); cx.lineTo(px+pw-arm, py+ph);
+      cx.moveTo(px+arm, py+ph); cx.lineTo(px, py+ph); cx.lineTo(px, py+ph-arm);
+      cx.stroke();
+
+      const conf = Math.round(t.score*100);
+      cx.font = '700 28px "Share Tech Mono", monospace';
+      cx.fillStyle = 'rgba(4,18,26,0.86)';
+      const label = conf + '%';
+      const lw = cx.measureText(label).width + 24;
+      cx.fillRect(px, py - 40, lw, 34);
+      cx.fillStyle = '#c9f2ff';
+      cx.fillText(label, px + 12, py - 14);
+      cx.restore();
+    }
+    cx.restore();
+
+    const filename = 'spectre_vr_' + Date.now() + '.jpg';
+    if (c.toBlob){
+      c.toBlob(blob => {
+        if (!blob){ photoBusy = false; toast('CAPTURE FAILED', 1600); return; }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(()=>URL.revokeObjectURL(url), 1500);
+        photoBusy = false;
+        toast('PHOTO SAVED', 1800);
+      }, 'image/jpeg', 0.92);
+    } else {
+      try {
+        const url = c.toDataURL('image/jpeg', 0.92);
+        const a = document.createElement('a');
+        a.href = url; a.download = filename; a.click();
+        photoBusy = false; toast('PHOTO SAVED', 1800);
+      } catch(e){ photoBusy = false; toast('CAPTURE FAILED', 1600); }
+    }
+  }
+
+  /* =========================================================
+     HUD UPDATES
+     ========================================================= */
+  function updateHUD(){
+    const visible = tracks.filter(t => t.alpha > 0.5);
+    const n = visible.length;
+    let confSum = 0;
+    for (const t of visible) confSum += t.score;
+    const avgConf = n ? Math.round((confSum/n)*100) : 0;
+
+    $('eLFps').textContent = fps;
+    $('eLFaces').textContent = n;
+    $('eLRes').textContent = videoLeft.videoWidth ? (videoLeft.videoWidth+'×'+videoLeft.videoHeight) : '—';
+
+    $('eRCam').textContent = currentFacing === 'user' ? 'FRONT' : 'BACK';
+    $('eRConf').textContent = avgConf + '%';
+    $('eRDetect').textContent = lastDetectMs ? lastDetectMs.toFixed(1)+'ms' : '0ms';
+  }
+
+  /* =========================================================
+     CONTROLS
+     ========================================================= */
+  function toggleBoxes(btn){
+    boxesOn = !boxesOn;
+    btn.classList.toggle('active', boxesOn);
+    // Add button also to right side? No — single button in top bar
+  }
+
+  vrControls.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-vr]');
+    if (!btn || btn.disabled) return;
+    switch(btn.dataset.vr){
+      case 'photo': capturePhoto(); break;
+      case 'switch': switchCamera(); break;
+      case 'boxes': toggleBoxes(btn); break;
+      case 'stop': stopCamera(); break;
+    }
+  });
+
+  vrStartBtn.addEventListener('click', startFlow);
+
+  /* =========================================================
+     TAP TO HIDE HUD (not controls)
+     ========================================================= */
+  vrStage.addEventListener('click', e => {
+    if (!running) return;
+    document.body.classList.toggle('hud-hidden');
+    const hudEls = document.querySelectorAll('.eye-hud, .eye-reticle');
+    const hide = document.body.classList.contains('hud-hidden');
+    hudEls.forEach(el => {
+      el.style.opacity = hide ? '0' : '';
+    });
+  });
+
+  /* =========================================================
+     KEYBOARD (for testing on desktop)
+     ========================================================= */
+  window.addEventListener('keydown', e => {
+    if (!running) return;
+    switch(e.key.toLowerCase()){
+      case 'p': capturePhoto(); break;
+      case 'c': switchCamera(); break;
+      case 'b': document.querySelector('[data-vr="boxes"]').click(); break;
+      case 'escape': stopCamera(); break;
+    }
+  });
+
+  /* =========================================================
+     VISIBILITY
+     ========================================================= */
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden){
+      if (rafId){ cancelAnimationFrame(rafId); rafId = null; }
+    } else if (running){
+      fpsTimer = performance.now();
+      frameCount = 0;
+      rafId = requestAnimationFrame(loop);
+    }
+  });
+
+  /* =========================================================
+     CLEANUP
+     ========================================================= */
+  window.addEventListener('beforeunload', () => {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+  });
+
+  /* =========================================================
+     INIT
+     ========================================================= */
+  resize();
+  applyVideoTransform();
+
+})();
+</script>
+</body>
+</html>
