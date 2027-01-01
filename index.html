@@ -62,7 +62,6 @@
   }
   #flash.active{ opacity:.75; }
 
-  /* ---------- HUD (compact) ---------- */
   #hud{
     position:absolute; inset:0; z-index:10; pointer-events:none;
     font-size:10px; letter-spacing:.12em; text-transform:uppercase;
@@ -201,7 +200,6 @@
   }
   .zoom-btn:active{ background: rgba(85,224,255,0.3); }
 
-  /* Controls — compact pill buttons */
   .controls{
     position:absolute; left:50%; bottom:8px;
     transform: translateX(-50%);
@@ -241,6 +239,13 @@
     box-shadow: 0 0 14px rgba(255,181,69,.45);
   }
   .controls button.obj:disabled{ opacity:.35; }
+  .controls button.cam{
+    border-color: rgba(150,255,200,.45);
+    color:#c9ffe4;
+  }
+  .controls button.cam:active{
+    background: rgba(150,255,200,.22);
+  }
 
   #toast{
     position:absolute; left:50%; bottom:70px;
@@ -408,7 +413,7 @@
       <button data-act="boxes" class="active">▦ Boxes</button>
       <button data-act="objects" class="obj" id="btnObjects">◈ Objects</button>
       <button data-act="mirror">⇄ Mirror</button>
-      <button data-act="switch" id="btnSwitch" disabled>↔ Cam</button>
+      <button data-act="switch" id="btnSwitch" class="cam" disabled>↔ Front</button>
       <button data-act="sound" class="active">♪ Sound</button>
       <button data-act="fullscreen">⛶ Full</button>
       <button data-act="reset">↺ Reset</button>
@@ -429,7 +434,7 @@
       </div>
       <div id="bootStatus">READY TO INITIALIZE</div>
       <button id="startBtn">▶ Start Camera</button>
-      <p class="hint">Rear camera default · Tap video to hide HUD · Objects button loads a second AI model on first use</p>
+      <p class="hint">Rear camera default · Switch front/back anytime with the ↔ button · Tap video to hide HUD</p>
       <div id="bootError"></div>
     </div>
   </div>
@@ -461,13 +466,26 @@
 
   /* =========================================================
      LOW-POWER DETECTION
+     =========================================================
+     Only throttle genuinely old hardware. Modern phones (4+ cores,
+     4+ GB RAM) run full quality. This avoids punishing every
+     mobile user with a 480p camera.
      ========================================================= */
-  const isMobileUA = /Mobi|Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-  const isNarrow = window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
-  const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cores = navigator.hardwareConcurrency || 4;
-  const LOW_POWER = isMobileUA || isNarrow || prefersReducedMotion || cores <= 2;
+  const memory = navigator.deviceMemory || 4;
+  const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const LOW_POWER = cores <= 2 || memory <= 2 || prefersReducedMotion;
   if (LOW_POWER) document.body.classList.add('low-power');
+
+  /* =========================================================
+     CAMERA QUALITY
+     =========================================================
+     Request 1080p @ 30fps. The browser negotiates down if the
+     camera can't handle it, so this is safe on all devices.
+     ========================================================= */
+  const CAM_WIDTH_IDEAL  = 1920;
+  const CAM_HEIGHT_IDEAL = 1080;
+  const CAM_FPS_IDEAL    = 30;
 
   /* =========================================================
      STATE
@@ -542,8 +560,6 @@
     face(){ tone(880,0.05,0.028,'sine',0); tone(1320,0.09,0.032,'sine',0.06); },
     lost(){ tone(880,0.05,0.026,'sine',0); tone(587,0.10,0.026,'sine',0.06); },
     lock(){ tone(1047,0.06,0.032,'sine',0); tone(1319,0.06,0.032,'sine',0.07); tone(1568,0.14,0.032,'sine',0.14); },
-    object(){ tone(1047,0.04,0.024,'sine',0); tone(1319,0.06,0.026,'sine',0.05); },
-    objLost(){ tone(988,0.04,0.022,'sine',0); tone(659,0.08,0.022,'sine',0.05); },
     cameraSwitch(){ tone(1400,0.030,0.026,'square',0); tone(1800,0.025,0.024,'square',0.04); tone(900,0.060,0.020,'sine',0.075); },
     toggleOn(){ tone(880,0.05,0.020,'sine'); },
     toggleOff(){ tone(660,0.05,0.020,'sine'); },
@@ -598,6 +614,14 @@
   function setModelStatus(text){ modelStatus.textContent = 'MODEL: ' + text; }
 
   /* =========================================================
+     SWITCH BUTTON LABEL — shows which camera it will switch TO
+     ========================================================= */
+  function updateSwitchButton(){
+    if (!btnSwitch) return;
+    btnSwitch.textContent = currentFacing === 'environment' ? '↔ Front' : '↔ Back';
+  }
+
+  /* =========================================================
      TRANSFORMS
      ========================================================= */
   function getDigitalZoom(){ return usingNativeZoom ? 1 : zoomLevel; }
@@ -619,11 +643,11 @@
   }
 
   /* =========================================================
-     RESIZE
+     RESIZE — DPR capped at 2 for crisp overlay everywhere
      ========================================================= */
   function resize(){
     const r = stage.getBoundingClientRect();
-    DPR = Math.min(window.devicePixelRatio||1, LOW_POWER ? 1 : 2);
+    DPR = Math.min(window.devicePixelRatio||1, 2);
     W = Math.max(1, r.width); H = Math.max(1, r.height);
     overlay.width = Math.round(W*DPR);
     overlay.height = Math.round(H*DPR);
@@ -638,7 +662,19 @@
   window.addEventListener('orientationchange', ()=>setTimeout(resize,300));
 
   /* =========================================================
-     FACE MODEL LOADING
+     VIDEO READY HELPER
+     ========================================================= */
+  async function waitForVideoReady(v){
+    if (v.videoWidth) return;
+    await new Promise(res => {
+      const onReady = () => { v.removeEventListener('loadedmetadata', onReady); res(); };
+      v.addEventListener('loadedmetadata', onReady);
+      setTimeout(res, 1500);
+    });
+  }
+
+  /* =========================================================
+     FACE MODEL
      ========================================================= */
   async function loadFaceModel(){
     if (modelLoaded) return;
@@ -665,34 +701,29 @@
   }
 
   /* =========================================================
-     OBJECT MODEL LOADING (lazy — only when Objects tapped)
+     OBJECT MODEL (lazy)
      ========================================================= */
   async function loadObjectModel(){
     if (objectModelLoaded || objectModelLoading) return;
     objectModelLoading = true;
     bootObj.textContent = 'LOADING…';
-
     let mod;
     try { mod = await import(BUNDLE_URL); }
     catch(e){ toast('OBJECT AI FAILED TO LOAD', 2500, 'obj'); objectModelLoading=false; throw e; }
-
     let fileset;
     try { fileset = await mod.FilesetResolver.forVisionTasks(WASM_URL); }
     catch(e){ toast('OBJECT WASM FAILED', 2500, 'obj'); objectModelLoading=false; throw e; }
-
     const options = {
       baseOptions:{ modelAssetPath:OBJECT_MODEL_URL, delegate:'GPU' },
       runningMode:'VIDEO',
       scoreThreshold: 0.45,
       maxResults: 8
     };
-
     try { objectDetector = await mod.ObjectDetector.createFromOptions(fileset, options); }
     catch(gpuErr){
       try { options.baseOptions.delegate='CPU'; objectDetector = await mod.ObjectDetector.createFromOptions(fileset, options); }
       catch(cpuErr){ toast('OBJECT MODEL FAILED', 2500, 'obj'); objectModelLoading=false; throw cpuErr; }
     }
-
     objectModelLoaded = true;
     objectModelLoading = false;
     bootObj.textContent = 'READY';
@@ -739,37 +770,58 @@
   }
 
   /* =========================================================
-     CAMERA
+     CAMERA ACQUISITION — requests high quality, tries exact
+     facingMode first, falls back to ideal.
      ========================================================= */
-  async function openCameraByFacing(facing, iw, ih){
+  function makeConstraints(facing, exact){
+    const videoConstraints = {
+      width:  { ideal: CAM_WIDTH_IDEAL },
+      height: { ideal: CAM_HEIGHT_IDEAL },
+      frameRate: { ideal: CAM_FPS_IDEAL }
+    };
+    if (facing){
+      videoConstraints.facingMode = exact ? { exact: facing } : { ideal: facing };
+    }
+    return { video: videoConstraints, audio: false };
+  }
+
+  async function tryGetStream(facing){
     try {
-      const s = await navigator.mediaDevices.getUserMedia({
-        video:{ facingMode:{ exact: facing }, width:{ ideal:iw }, height:{ ideal:ih } },
-        audio:false
-      });
-      return { stream:s, facing };
+      return await navigator.mediaDevices.getUserMedia(makeConstraints(facing, true));
     } catch(exactErr){
-      const s = await navigator.mediaDevices.getUserMedia({
-        video:{ facingMode: facing, width:{ ideal:iw }, height:{ ideal:ih } },
-        audio:false
-      });
-      return { stream:s, facing };
+      return await navigator.mediaDevices.getUserMedia(makeConstraints(facing, false));
     }
   }
 
+  async function openCameraByFacing(facing){
+    const s = await tryGetStream(facing);
+    return { stream: s, facing };
+  }
+
+  function updateCameraHUD(){
+    $('vCam').textContent = currentFacing==='user' ? 'FRONT' : 'BACK';
+    updateSwitchButton();
+  }
+
+  /* =========================================================
+     START CAMERA — back camera default
+     ========================================================= */
   async function startCamera(){
     if (stream) return;
     setCamStatus('amber','REQUESTING PERMISSION…');
     bootCam.textContent='REQUESTING…';
+
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
       throw new Error('getUserMedia unavailable. Use HTTPS or localhost.');
     }
-    const iw = LOW_POWER ? 640 : 1280, ih = LOW_POWER ? 480 : 720;
+
     let result = null;
-    try { result = await openCameraByFacing('environment', iw, ih); }
-    catch(e1){
-      try { result = await openCameraByFacing('user', iw, ih); }
-      catch(e2){
+    try {
+      result = await openCameraByFacing('environment');
+    } catch(e1) {
+      try {
+        result = await openCameraByFacing('user');
+      } catch(e2) {
         const name = (e2 && e2.name) || 'Error';
         if (name==='NotAllowedError' || name==='PermissionDeniedError')
           throw new Error('Camera permission denied.');
@@ -780,69 +832,107 @@
         throw new Error('Camera access failed: ' + name);
       }
     }
+
     stream = result.stream;
     currentFacing = result.facing;
     video.srcObject = stream;
     try { await video.play(); } catch(e){}
-    if (!video.videoWidth){
-      await new Promise(res=>{
-        const onReady=()=>{ video.removeEventListener('loadedmetadata',onReady); res(); };
-        video.addEventListener('loadedmetadata',onReady);
-        setTimeout(res,1500);
-      });
-    }
+    await waitForVideoReady(video);
+
     mirrorOn = (currentFacing === 'user');
     mirrorBtn.classList.toggle('active', mirrorOn);
     updateCameraHUD();
+
     resize();
     await setupZoom();
     applyVideoTransform();
+
     setCamStatus('active','CAMERA ACTIVE');
     bootCam.textContent='ACTIVE';
   }
 
-  function updateCameraHUD(){ $('vCam').textContent = currentFacing==='user' ? 'FRONT' : 'BACK'; }
-
+  /* =========================================================
+     SWITCH CAMERA — multi-strategy
+     =========================================================
+     Strategy 1: acquire new while old runs (Android — fast)
+     Strategy 2: stop old, then acquire (iOS-safe)
+     Strategy 3: restore old camera if both fail
+     ========================================================= */
   async function switchCamera(){
     if (!stream || switchingCamera) return;
     switchingCamera = true;
     if (btnSwitch) btnSwitch.disabled = true;
-    const newFacing = currentFacing==='environment' ? 'user' : 'environment';
-    const iw = LOW_POWER ? 640 : 1280, ih = LOW_POWER ? 480 : 720;
+
+    const oldFacing = currentFacing;
+    const newFacing = oldFacing === 'environment' ? 'user' : 'environment';
+
+    toast('SWITCHING CAMERA…', 900);
+
+    let newStream = null;
+    let stoppedOld = false;
+
+    // Strategy 1 — parallel acquire
     try {
-      const result = await openCameraByFacing(newFacing, iw, ih);
-      stream.getTracks().forEach(t=>t.stop());
-      stream = result.stream;
-      currentFacing = result.facing;
-      video.srcObject = stream;
-      try { await video.play(); } catch(e){}
-      if (!video.videoWidth){
-        await new Promise(res=>{
-          const onReady=()=>{ video.removeEventListener('loadedmetadata',onReady); res(); };
-          video.addEventListener('loadedmetadata',onReady);
-          setTimeout(res,1500);
-        });
+      newStream = await tryGetStream(newFacing);
+    } catch(e1){
+      // Strategy 2 — sequential: stop old, then acquire
+      try {
+        stream.getTracks().forEach(t=>t.stop());
+        stream = null;
+        stoppedOld = true;
+        newStream = await tryGetStream(newFacing);
+      } catch(e2){
+        // Strategy 3 — restore old camera
+        try {
+          stream = await tryGetStream(oldFacing);
+          video.srcObject = stream;
+          try { await video.play(); } catch(e){}
+          await waitForVideoReady(video);
+        } catch(e3){
+          setCamStatus('amber','CAMERA ERROR');
+        }
+        toast('CANNOT SWITCH CAMERA', 2200);
+        sfx.error();
+        switchingCamera = false;
+        if (btnSwitch) btnSwitch.disabled = false;
+        return;
       }
-      mirrorOn = (currentFacing === 'user');
-      mirrorBtn.classList.toggle('active', mirrorOn);
-      tracks = []; objectTracks = [];
-      zoomLevel = 1; usingNativeZoom = false; videoTrack = null;
-      resize();
-      await setupZoom();
-      applyVideoTransform();
-      updateCameraHUD();
-      sfx.cameraSwitch();
-      toast('CAMERA: ' + (currentFacing==='environment' ? 'BACK' : 'FRONT'), 1500);
-      addEvent('CAM → ' + (currentFacing==='environment' ? 'BACK' : 'FRONT'));
-    } catch(err){
-      toast('NO OTHER CAMERA', 2000);
-      sfx.error();
-    } finally {
-      switchingCamera = false;
-      if (btnSwitch) btnSwitch.disabled = false;
     }
+
+    // Success — swap the stream
+    if (!stoppedOld && stream) {
+      stream.getTracks().forEach(t=>t.stop());
+    }
+    stream = newStream;
+    currentFacing = newFacing;
+    video.srcObject = stream;
+    try { await video.play(); } catch(e){}
+    await waitForVideoReady(video);
+
+    // Front camera mirrors automatically, back camera doesn't
+    mirrorOn = (currentFacing === 'user');
+    mirrorBtn.classList.toggle('active', mirrorOn);
+
+    // Reset tracking and zoom for the new camera
+    tracks = []; objectTracks = [];
+    zoomLevel = 1; usingNativeZoom = false; videoTrack = null;
+
+    resize();
+    await setupZoom();
+    applyVideoTransform();
+    updateCameraHUD();
+
+    sfx.cameraSwitch();
+    toast('CAMERA: ' + (currentFacing === 'environment' ? 'BACK' : 'FRONT'), 1500);
+    addEvent('CAM → ' + (currentFacing === 'environment' ? 'BACK' : 'FRONT'));
+
+    switchingCamera = false;
+    if (btnSwitch) btnSwitch.disabled = false;
   }
 
+  /* =========================================================
+     STOP CAMERA
+     ========================================================= */
   function stopCamera(){
     running = false;
     if (rafId){ cancelAnimationFrame(rafId); rafId = null; }
@@ -932,14 +1022,14 @@
       frameCount = 0; fpsTimer = now;
     }
 
-    // Face detection
+    // Face detection — throttled on low power only
     const faceInterval = LOW_POWER ? 100 : 0;
     if (detector && video.currentTime !== lastVideoTime && (now - lastDetectTime) >= faceInterval){
       lastVideoTime = video.currentTime; lastDetectTime = now;
       runFaceDetection();
     }
 
-    // Object detection (throttled more aggressively)
+    // Object detection — always throttled more aggressively
     const objectInterval = LOW_POWER ? 400 : 200;
     if (objectsOn && objectDetector &&
         video.currentTime !== lastObjectVideoTime &&
@@ -1065,7 +1155,6 @@
 
   function processObjectDetections(detections){
     for (const t of objectTracks) t.matched = false;
-
     for (const det of detections){
       const box = det.boundingBox;
       if (!box) continue;
@@ -1073,12 +1162,8 @@
       if (!cat) continue;
       const score = (typeof cat.score === 'number') ? cat.score : 0;
       const label = (cat.categoryName || 'object').toString();
-
-      // Skip the "person" class if a face already covers most of it
-      // (avoids heavy overlap — but still allow if no face detected nearby)
       const dcx = box.originX + box.width/2;
       const dcy = box.originY + box.height/2;
-
       let best = null, bestDist = Infinity;
       for (const t of objectTracks){
         if (t.matched) continue;
@@ -1089,10 +1174,8 @@
         if (dist < bestDist){ bestDist = dist; best = t; }
       }
       const limit = Math.max(box.width, box.height) * 1.1;
-
       if (best && bestDist < limit){
-        best.matched = true;
-        best.missed = 0;
+        best.matched = true; best.missed = 0;
         const k = 0.5;
         best.box.x += (box.originX - best.box.x)*k;
         best.box.y += (box.originY - best.box.y)*k;
@@ -1104,17 +1187,13 @@
           id: nextObjectId++,
           label: label,
           box: { x:box.originX, y:box.originY, width:box.width, height:box.height },
-          score: score,
-          alpha: 0,
-          missed: 0,
-          matched: true
+          score: score, alpha: 0, missed: 0, matched: true
         });
       }
     }
   }
 
   function updateObjectTracks(){
-    let leaves = 0;
     for (const t of objectTracks){
       if (!t.matched){
         t.missed++;
@@ -1122,11 +1201,8 @@
       } else {
         t.alpha = Math.min(1, t.alpha + 0.3);
       }
-      if (t.alpha <= 0.01 && t.missed > 5) leaves++;
     }
-    if (leaves > 0){
-      objectTracks = objectTracks.filter(t => !(t.alpha <= 0.01 && t.missed > 5));
-    }
+    objectTracks = objectTracks.filter(t => !(t.alpha <= 0.01 && t.missed > 5));
     objectsCount = objectTracks.filter(t => t.alpha > 0.5).length;
   }
 
@@ -1142,7 +1218,6 @@
     }
     ctx.clearRect(0,0,W,H);
 
-    // Grid (not on low power)
     if (!LOW_POWER){
       ctx.save();
       ctx.strokeStyle = 'rgba(85,224,255,0.055)';
@@ -1153,7 +1228,6 @@
       ctx.stroke(); ctx.restore();
     }
 
-    // Scan sweep
     scanPos += LOW_POWER ? 0.0025 : 0.0042;
     if (scanPos > 1) scanPos = 0;
     const sy = scanPos * H;
@@ -1177,13 +1251,12 @@
       ctx.restore();
     }
 
-    // Frame brackets
     drawBrackets(16, 16, W-32, H-32, 28, 'rgba(85,224,255,0.5)', 1.5);
 
-    // --- CENTRE CROSSHAIR RETICLE ---
+    // CROSSHAIR RETICLE
     drawCrosshair(W/2, H/2);
 
-    // Object boxes (drawn first, so faces layer on top)
+    // Object boxes first (under faces)
     if (objectsOn && video.videoWidth > 0){
       for (const t of objectTracks){
         if (t.alpha <= 0.01) continue;
@@ -1191,7 +1264,7 @@
       }
     }
 
-    // Face boxes
+    // Face boxes on top
     if (boxesOn && video.videoWidth > 0){
       for (const t of tracks){
         if (t.alpha <= 0.01) continue;
@@ -1204,7 +1277,6 @@
     const pulse = LOW_POWER ? 0.6 : (0.5 + 0.5 * Math.sin(performance.now()/420));
 
     ctx.save();
-    // Tick marks
     ctx.strokeStyle = 'rgba(85,224,255,' + (0.35 + pulse*0.35) + ')';
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -1214,13 +1286,11 @@
     ctx.moveTo(cx, cy + 8);   ctx.lineTo(cx, cy + 22);
     ctx.stroke();
 
-    // Outer ring
     ctx.beginPath();
     ctx.arc(cx, cy, 16 + pulse*2, 0, Math.PI * 2);
     ctx.strokeStyle = 'rgba(85,224,255,' + (0.15 + pulse*0.15) + ')';
     ctx.stroke();
 
-    // Tiny centre dot
     ctx.fillStyle = 'rgba(150,240,255,' + (0.5 + pulse*0.4) + ')';
     ctx.beginPath();
     ctx.arc(cx, cy, 1.5, 0, Math.PI * 2);
@@ -1294,24 +1364,18 @@
 
     ctx.save();
     ctx.globalAlpha = t.alpha;
-
-    // Amber tint
     ctx.fillStyle = 'rgba(255,181,69,0.07)';
     ctx.fillRect(px, py, pw, ph);
-
-    // Brackets (amber)
     const arm = Math.min(18, Math.max(7, Math.min(pw, ph)*0.30));
     ctx.shadowColor = 'rgba(255,181,69,0.9)';
     ctx.shadowBlur = LOW_POWER ? 5 : 10;
     drawBrackets(px, py, pw, ph, arm, 'rgba(255,181,69,0.95)', 1.8);
 
-    // Sweep
     const sweepPos = ((performance.now()/1600) % 1);
     ctx.shadowBlur = 0;
     ctx.fillStyle = 'rgba(255,181,69,0.35)';
     ctx.fillRect(px, py + ph*sweepPos, pw, 1);
 
-    // Label: "CUP 87%"
     const conf = Math.round(t.score*100);
     const label = t.label.toUpperCase() + ' ' + conf + '%';
     ctx.font = '600 9px "Share Tech Mono", monospace';
@@ -1333,14 +1397,12 @@
     ctx.textBaseline = 'middle';
     ctx.fillText(label, lx+8, ly+lh/2+0.5);
 
-    // Confidence bar under box
     const barY = py + ph + 3;
     ctx.globalAlpha = t.alpha * 0.9;
     ctx.fillStyle = 'rgba(255,255,255,0.10)';
     ctx.fillRect(px, barY, pw, 2);
     ctx.fillStyle = 'rgba(255,181,69,0.95)';
     ctx.fillRect(px, barY, pw * clamp(t.score,0,1), 2);
-
     ctx.restore();
   }
 
@@ -1454,25 +1516,17 @@
     objectBusy = true;
     try {
       if (!objectModelLoaded){
-        // Load the model lazily on first use
         btn.disabled = true;
         toast('LOADING OBJECT SCANNER…', 3000, 'obj');
-        try {
-          await loadObjectModel();
-        } catch(e){
-          btn.disabled = false;
-          btnObjects.style.opacity = '0.5';
-          return;
-        }
+        try { await loadObjectModel(); }
+        catch(e){ btn.disabled = false; return; }
         btn.disabled = false;
       }
       objectsOn = !objectsOn;
       btn.classList.toggle('active', objectsOn);
       if (!objectsOn) objectTracks = [];
       if (objectsOn) sfx.toggleOn(); else sfx.toggleOff();
-    } finally {
-      objectBusy = false;
-    }
+    } finally { objectBusy = false; }
   }
   function toggleSound(btn){
     soundOn = !soundOn;
@@ -1495,7 +1549,6 @@
     sfx.reset(); toast('STATS RESET', 1400);
   }
 
-  // Tap video to hide HUD
   stage.addEventListener('click', function(e){
     if (!running) return;
     if (e.target.closest && e.target.closest('button, input, .controls, .zoom-row, .activity-panel')) return;
@@ -1593,6 +1646,7 @@
   /* ---- INIT ---- */
   resize();
   applyVideoTransform();
+  updateSwitchButton();
 })();
 </script>
 </body>
