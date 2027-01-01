@@ -39,8 +39,8 @@
     width:100%; height:100%;
     object-fit:cover;
     background:#000;
+    transform-origin: 50% 50%;
   }
-  #video.mirror{ transform: scaleX(-1); }
 
   #overlay{
     position:absolute; inset:0;
@@ -421,6 +421,7 @@
         <div class="kv"><span>RES</span><b id="vRes">—</b></div>
         <div class="kv"><span>FACES</span><b id="vFaces">0</b></div>
         <div class="kv"><span>AVG CONF</span><b id="vConf">0%</b></div>
+        <div class="kv"><span>ROT</span><b id="vRot">0°</b></div>
       </div>
 
       <div class="panel right">
@@ -438,10 +439,12 @@
     </div>
 
     <div class="controls">
-      <button data-act="start" id="btnStart" disabled>▶ Start Camera</button>
-      <button data-act="stop" id="btnStop" class="danger" disabled>■ Stop Camera</button>
+      <button data-act="start" id="btnStart" disabled>▶ Start</button>
+      <button data-act="stop" id="btnStop" class="danger" disabled>■ Stop</button>
       <button data-act="boxes" class="active">▦ Boxes</button>
-      <button data-act="mirror">⇄ Mirror</button>
+      <button data-act="mirror" class="active">⇄ Mirror</button>
+      <button data-act="rotate">↻ Rotate</button>
+      <button data-act="sound" class="active">♪ Sound</button>
       <button data-act="fullscreen">⛶ Fullscreen</button>
       <button data-act="reset">↺ Reset</button>
     </div>
@@ -452,7 +455,7 @@
   <div id="boot">
     <div class="boot-box">
       <div class="boot-logo">SPECTRE</div>
-      <div class="boot-sub">FACIAL RECONNAISSANCE // v5.0</div>
+      <div class="boot-sub">FACIAL RECONNAISSANCE // v5.1</div>
 
       <div class="boot-lines">
         <div>▸ OPTICAL SENSOR <span class="ok" id="bootCam">STANDBY</span></div>
@@ -524,7 +527,13 @@
 
   let mirrorOn = true;
   let boxesOn = true;
+  let soundOn = true;
   let currentThreshold = 0.5;
+
+  // Rotation state — cycles through 0 / 90 / 180 / 270
+  const ROTATIONS = [0, 90, 180, 270];
+  let rotIndex = 0;
+  let rotAngle = 0;
 
   let lastVideoTime = -1;
   let lastDetectMs = 0;
@@ -541,39 +550,110 @@
 
   let events = [];
 
-  let audioCtx = null;
-
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
   /* =========================================================
-     AUDIO (subtle feedback)
+     SOUND LIBRARY  (all synthesised, zero assets)
      ========================================================= */
-  function initAudio() {
-    if (audioCtx) return;
+  let audioCtx = null;
+
+  function ensureAudio() {
+    if (audioCtx) return true;
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) audioCtx = new AC();
-    } catch (e) { audioCtx = null; }
+      if (AC) { audioCtx = new AC(); return true; }
+    } catch (e) { /* ignore */ }
+    return false;
   }
 
-  function beep(freq, dur, vol) {
-    if (!audioCtx) return;
+  function tone(freq, dur, vol, type, when, force) {
+    if (!force && !soundOn) return;
+    if (!ensureAudio()) return;
     if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+
     try {
-      const t = audioCtx.currentTime;
+      const t = audioCtx.currentTime + (when || 0);
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
-      osc.type = 'sine';
+
+      osc.type = type || 'sine';
       osc.frequency.setValueAtTime(freq, t);
+
       gain.gain.setValueAtTime(0.0001, t);
       gain.gain.exponentialRampToValueAtTime(vol, t + 0.012);
       gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
       osc.connect(gain);
       gain.connect(audioCtx.destination);
+
       osc.start(t);
       osc.stop(t + dur + 0.03);
     } catch (e) { /* ignore */ }
   }
+
+  function sweep(fStart, fEnd, dur, vol, type) {
+    if (!soundOn) return;
+    if (!ensureAudio()) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+
+    try {
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(fStart, t);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, fEnd), t + dur);
+
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start(t);
+      osc.stop(t + dur + 0.03);
+    } catch (e) { /* ignore */ }
+  }
+
+  const sfx = {
+    start() {
+      tone(392, 0.09, 0.028, 'sine', 0.00);
+      tone(523, 0.09, 0.028, 'sine', 0.09);
+      tone(659, 0.15, 0.032, 'sine', 0.18);
+    },
+    stop() {
+      tone(659, 0.09, 0.028, 'sine', 0.00);
+      tone(523, 0.09, 0.028, 'sine', 0.09);
+      tone(392, 0.16, 0.028, 'sine', 0.18);
+    },
+    face() {
+      tone(880, 0.05, 0.028, 'sine', 0.00);
+      tone(1320, 0.09, 0.032, 'sine', 0.06);
+    },
+    lost() {
+      tone(880, 0.05, 0.026, 'sine', 0.00);
+      tone(587, 0.10, 0.026, 'sine', 0.06);
+    },
+    lock() {
+      tone(1047, 0.06, 0.032, 'sine', 0.00);
+      tone(1319, 0.06, 0.032, 'sine', 0.07);
+      tone(1568, 0.14, 0.032, 'sine', 0.14);
+    },
+    rotate() { sweep(500, 1400, 0.20, 0.025, 'sine'); },
+    toggleOn()  { tone(880, 0.05, 0.020, 'sine'); },
+    toggleOff() { tone(660, 0.05, 0.020, 'sine'); },
+    click() { tone(1400, 0.025, 0.015, 'square'); },
+    reset() {
+      tone(1318, 0.05, 0.022, 'sine', 0.00);
+      tone(1760, 0.07, 0.022, 'sine', 0.055);
+    },
+    error() {
+      tone(220, 0.15, 0.028, 'square', 0.00);
+      tone(165, 0.20, 0.028, 'square', 0.15);
+    }
+  };
 
   /* =========================================================
      TOAST
@@ -584,6 +664,55 @@
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toastEl.classList.remove('show'), ms || 2600);
+  }
+
+  /* =========================================================
+     COORDINATE MAPPING
+     =========================================================
+     Video native coords -> on-screen canvas coords.
+     Applies: object-fit cover, scale(S) for 90/270,
+              scaleX(mirror), rotate(rotAngle) — all around centre.
+     Matches the CSS transform applied to #video.
+     ========================================================= */
+  function getRotScale() {
+    if (W <= 0 || H <= 0) return 1;
+    return (rotAngle % 180 === 90) ? Math.max(W / H, H / W) : 1;
+  }
+
+  function applyVideoTransform() {
+    const S = getRotScale();
+    const m = mirrorOn ? -1 : 1;
+    video.style.transform =
+      'scaleX(' + m + ') rotate(' + rotAngle + 'deg) scale(' + S + ')';
+  }
+
+  function videoToCanvas(vx, vy) {
+    if (!video.videoWidth || !video.videoHeight) return { x: 0, y: 0 };
+
+    const vw = video.videoWidth, vh = video.videoHeight;
+    const coverScale = Math.max(W / vw, H / vh);
+    const ox = (W - vw * coverScale) / 2;
+    const oy = (H - vh * coverScale) / 2;
+
+    // 1. object-fit cover
+    const rx = ox + vx * coverScale;
+    const ry = oy + vy * coverScale;
+
+    // 2. transform around centre
+    const cx = W / 2, cy = H / 2;
+    let u = rx - cx;
+    let v = ry - cy;
+
+    const S = getRotScale();
+    u *= S; v *= S;
+
+    const th = rotAngle * Math.PI / 180;
+    const cosT = Math.cos(th), sinT = Math.sin(th);
+    const ru = u * cosT - v * sinT;
+    const rv = u * sinT + v * cosT;
+
+    const m = mirrorOn ? -1 : 1;
+    return { x: cx + m * ru, y: cy + rv };
   }
 
   /* =========================================================
@@ -601,6 +730,7 @@
     overlay.style.height = H + 'px';
 
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    applyVideoTransform();
   }
 
   window.addEventListener('resize', resize);
@@ -614,7 +744,7 @@
     const t = String(d.getHours()).padStart(2, '0') + ':' +
               String(d.getMinutes()).padStart(2, '0') + ':' +
               String(d.getSeconds()).padStart(2, '0');
-    events.unshift({ time: t, text });
+    events.unshift({ time: t, text: text });
     if (events.length > 5) events.pop();
     renderEvents();
   }
@@ -624,10 +754,10 @@
       actBody.innerHTML = '<div class="act-empty">— NO EVENTS —</div>';
       return;
     }
-    actBody.innerHTML = events.map(e =>
-      '<div class="act-item"><span class="act-time">' + e.time +
-      '</span><span class="act-text">' + e.text + '</span></div>'
-    ).join('');
+    actBody.innerHTML = events.map(function (e) {
+      return '<div class="act-item"><span class="act-time">' + e.time +
+             '</span><span class="act-text">' + e.text + '</span></div>';
+    }).join('');
   }
 
   /* =========================================================
@@ -662,7 +792,8 @@
       throw new Error(modelError);
     }
 
-    const { FaceDetector, FilesetResolver } = mod;
+    const FaceDetector = mod.FaceDetector;
+    const FilesetResolver = mod.FilesetResolver;
 
     let fileset;
     try {
@@ -680,7 +811,7 @@
         delegate: 'GPU'
       },
       runningMode: 'VIDEO',
-      minDetectionConfidence: 0.1  // low base so the UI threshold controls the real cutoff
+      minDetectionConfidence: 0.1   // low base; the UI slider is the real cutoff
     };
 
     try {
@@ -744,13 +875,12 @@
 
     stream = s;
     video.srcObject = stream;
-    video.classList.toggle('mirror', mirrorOn);
 
     try { await video.play(); } catch (e) { /* gesture provided */ }
 
     if (!video.videoWidth) {
-      await new Promise((resolve) => {
-        const onReady = () => {
+      await new Promise(function (resolve) {
+        const onReady = function () {
           video.removeEventListener('loadedmetadata', onReady);
           resolve();
         };
@@ -760,6 +890,7 @@
     }
 
     resize();
+    applyVideoTransform();
 
     setCamStatus('active', 'CAMERA ACTIVE');
     bootCam.textContent = 'ACTIVE';
@@ -771,7 +902,7 @@
     rafId = null;
 
     if (stream) {
-      stream.getTracks().forEach((t) => t.stop());
+      stream.getTracks().forEach(function (t) { t.stop(); });
       stream = null;
     }
 
@@ -796,6 +927,7 @@
     $('vModel').textContent = modelLoaded ? 'READY' : 'IDLE';
 
     addEvent('CAMERA STOPPED');
+    sfx.stop();
     toast('CAMERA STOPPED', 1800);
   }
 
@@ -825,23 +957,23 @@
 
       bootTrack.textContent = 'ACTIVE';
 
-      initAudio();
-      beep(660, 0.07, 0.025);
-      setTimeout(() => beep(990, 0.09, 0.025), 110);
+      ensureAudio();
+      sfx.start();
 
       addEvent('CAMERA ACTIVE');
       startDetection();
 
     } catch (err) {
-      // Roll back any active camera stream
       if (stream) {
-        stream.getTracks().forEach((t) => t.stop());
+        stream.getTracks().forEach(function (t) { t.stop(); });
         stream = null;
       }
       video.srcObject = null;
 
       setCamStatus('amber', 'PERMISSION REQUIRED');
       if (modelLoaded) setModelStatus('READY');
+
+      sfx.error();
 
       const msg = (err && err.message) ? err.message : 'Initialization failed.';
 
@@ -883,7 +1015,6 @@
 
     const now = performance.now();
 
-    // FPS measurement (rAF rate)
     frameCount++;
     if (now - fpsTimer >= 500) {
       fps = Math.round((frameCount * 1000) / (now - fpsTimer));
@@ -891,19 +1022,15 @@
       fpsTimer = now;
     }
 
-    // Run detection only when a new video frame is available
     if (detector && video.currentTime !== lastVideoTime) {
       lastVideoTime = video.currentTime;
       runDetection();
     }
 
-    // Advance track fade / missed counters
     updateTracks();
 
-    // Draw HUD
     render();
 
-    // Update numeric HUD (throttled)
     if (now - lastHud > 110) {
       lastHud = now;
       updateHUD();
@@ -925,11 +1052,11 @@
     }
 
     if (result && typeof result.then === 'function') {
-      result.then((r) => {
+      result.then(function (r) {
         lastDetectMs = performance.now() - t0;
         processDetections((r && r.detections) || []);
         detecting = false;
-      }).catch(() => {
+      }).catch(function () {
         detecting = false;
       });
     } else {
@@ -949,7 +1076,8 @@
       const box = det.boundingBox;
       if (!box) continue;
 
-      const score = (det.categories && det.categories[0] && typeof det.categories[0].score === 'number')
+      const score = (det.categories && det.categories[0] &&
+                     typeof det.categories[0].score === 'number')
         ? det.categories[0].score
         : 0;
 
@@ -988,7 +1116,9 @@
           score: score,
           alpha: 0,
           missed: 0,
-          matched: true
+          matched: true,
+          lockCandidateAt: null,
+          locked: false
         });
         enters++;
       }
@@ -997,11 +1127,12 @@
     if (enters > 0) {
       addEvent('FACE' + (enters > 1 ? 'S' : '') + ' DETECTED ×' + enters +
                ' — ' + tracks.length + ' ACTIVE');
-      beep(1500, 0.05, 0.025);
+      sfx.face();
     }
   }
 
   function updateTracks() {
+    const now = performance.now();
     let leaves = 0;
 
     for (const t of tracks) {
@@ -1013,15 +1144,27 @@
       } else {
         t.alpha = Math.min(1, t.alpha + 0.22);
       }
-      if (t.alpha <= 0.01 && t.missed > 8) {
-        leaves++;
+
+      // Lock chime: sustained high confidence
+      if (t.score > 0.7) {
+        if (t.lockCandidateAt === null) t.lockCandidateAt = now;
+        if (!t.locked && now - t.lockCandidateAt > 900) {
+          t.locked = true;
+          sfx.lock();
+        }
+      } else if (t.score < 0.5) {
+        t.lockCandidateAt = null;
+        t.locked = false;
       }
+
+      if (t.alpha <= 0.01 && t.missed > 8) leaves++;
     }
 
     if (leaves > 0) {
-      tracks = tracks.filter((t) => !(t.alpha <= 0.01 && t.missed > 8));
+      tracks = tracks.filter(function (t) { return !(t.alpha <= 0.01 && t.missed > 8); });
       addEvent('FACE' + (leaves > 1 ? 'S' : '') + ' LEFT ×' + leaves +
                ' — ' + tracks.length + ' ACTIVE');
+      sfx.lost();
     }
   }
 
@@ -1099,7 +1242,7 @@
     ctx.stroke();
     ctx.restore();
 
-    // Face boxes
+    // Face boxes (transformed to match video rotation / mirror / cover)
     if (boxesOn && video.videoWidth > 0) {
       for (const t of tracks) {
         if (t.alpha <= 0.01) continue;
@@ -1109,26 +1252,17 @@
   }
 
   function drawFaceBox(t) {
-    const vw = video.videoWidth;
-    const vh = video.videoHeight;
-    const scale = Math.max(W / vw, H / vh);
-    const dw = vw * scale;
-    const dh = vh * scale;
-    const ox = (W - dw) / 2;
-    const oy = (H - dh) / 2;
+    const p1 = videoToCanvas(t.box.x, t.box.y);
+    const p2 = videoToCanvas(t.box.x + t.box.width, t.box.y);
+    const p3 = videoToCanvas(t.box.x + t.box.width, t.box.y + t.box.height);
+    const p4 = videoToCanvas(t.box.x, t.box.y + t.box.height);
 
-    const mapX = (vx) => ox + (mirrorOn ? (1 - vx / vw) : (vx / vw)) * dw;
-    const mapY = (vy) => oy + (vy / vh) * dh;
+    const minX = Math.min(p1.x, p2.x, p3.x, p4.x);
+    const maxX = Math.max(p1.x, p2.x, p3.x, p4.x);
+    const minY = Math.min(p1.y, p2.y, p3.y, p4.y);
+    const maxY = Math.max(p1.y, p2.y, p3.y, p4.y);
 
-    const x1 = mapX(t.box.x);
-    const x2 = mapX(t.box.x + t.box.width);
-    const y1 = mapY(t.box.y);
-    const y2 = mapY(t.box.y + t.box.height);
-
-    const bx = Math.min(x1, x2);
-    const by = Math.min(y1, y2);
-    const bw = Math.abs(x2 - x1);
-    const bh = Math.abs(y2 - y1);
+    const bx = minX, by = minY, bw = maxX - minX, bh = maxY - minY;
 
     const pad = 10;
     const px = bx - pad;
@@ -1150,15 +1284,15 @@
     drawBrackets(px, py, pw, ph, arm, 'rgba(85,224,255,0.95)', 2);
 
     // Sweep line inside box
-    const sweep = ((performance.now() / 1400) % 1);
+    const sweepPos = ((performance.now() / 1400) % 1);
     ctx.shadowBlur = 8;
     ctx.fillStyle = 'rgba(85,224,255,0.35)';
-    ctx.fillRect(px, py + ph * sweep, pw, 1);
+    ctx.fillRect(px, py + ph * sweepPos, pw, 1);
 
     // Label
     ctx.shadowBlur = 0;
     const conf = Math.round(t.score * 100);
-    const label = 'FACE ' + Math.round(conf) + '%';
+    const label = (t.locked ? '◉ ' : '') + 'FACE ' + conf + '%';
 
     ctx.font = '600 11px "Share Tech Mono", monospace';
     const lw = ctx.measureText(label).width + 14;
@@ -1210,7 +1344,7 @@
      HUD NUMERIC UPDATES
      ========================================================= */
   function updateHUD() {
-    const visible = tracks.filter((t) => t.alpha > 0.5);
+    const visible = tracks.filter(function (t) { return t.alpha > 0.5; });
     const n = visible.length;
 
     let confSum = 0;
@@ -1224,6 +1358,7 @@
     $('vDetect').textContent = lastDetectMs ? lastDetectMs.toFixed(1) + 'ms' : '0ms';
     $('vModel').textContent = modelError ? 'ERROR' : (modelLoaded ? 'READY' : 'LOADING');
     $('vThresh').textContent = currentThreshold.toFixed(2);
+    $('vRot').textContent = rotAngle + '°';
   }
 
   /* =========================================================
@@ -1231,7 +1366,7 @@
      ========================================================= */
   function tickClock() {
     const d = new Date();
-    const pad = (n) => String(n).padStart(2, '0');
+    const pad = function (n) { return String(n).padStart(2, '0'); };
     $('clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
   }
   tickClock();
@@ -1242,15 +1377,34 @@
      ========================================================= */
   function toggleMirror(btn) {
     mirrorOn = !mirrorOn;
-    video.classList.toggle('mirror', mirrorOn);
     btn.classList.toggle('active', mirrorOn);
-    beep(880, 0.04, 0.02);
+    applyVideoTransform();
+    if (mirrorOn) sfx.toggleOn(); else sfx.toggleOff();
   }
 
   function toggleBoxes(btn) {
     boxesOn = !boxesOn;
     btn.classList.toggle('active', boxesOn);
-    beep(700, 0.04, 0.02);
+    if (boxesOn) sfx.toggleOn(); else sfx.toggleOff();
+  }
+
+  function toggleSound(btn) {
+    soundOn = !soundOn;
+    btn.classList.toggle('active', soundOn);
+
+    // Play a short confirm tone regardless of the new state,
+    // so the user gets feedback on both toggles.
+    if (soundOn) tone(880, 0.05, 0.020, 'sine', 0, true);
+    else         tone(660, 0.05, 0.020, 'sine', 0, true);
+  }
+
+  function rotateCamera(btn) {
+    rotIndex = (rotIndex + 1) % ROTATIONS.length;
+    rotAngle = ROTATIONS[rotIndex];
+    applyVideoTransform();
+    sfx.rotate();
+    btn.textContent = '↻ ' + rotAngle + '°';
+    toast('ROTATION: ' + rotAngle + '°', 1400);
   }
 
   function toggleFullscreen() {
@@ -1260,6 +1414,7 @@
     } else {
       (document.exitFullscreen || document.webkitExitFullscreen || function () {}).call(document);
     }
+    sfx.click();
   }
 
   function resetStats() {
@@ -1269,11 +1424,11 @@
     lastDetectMs = 0;
     events = [];
     renderEvents();
+    sfx.reset();
     toast('STATISTICS RESET', 1600);
-    beep(1200, 0.04, 0.025);
   }
 
-  document.querySelector('.controls').addEventListener('click', (e) => {
+  document.querySelector('.controls').addEventListener('click', function (e) {
     const btn = e.target.closest('button[data-act]');
     if (!btn) return;
 
@@ -1290,6 +1445,12 @@
       case 'mirror':
         toggleMirror(btn);
         break;
+      case 'rotate':
+        rotateCamera(btn);
+        break;
+      case 'sound':
+        toggleSound(btn);
+        break;
       case 'fullscreen':
         toggleFullscreen();
         break;
@@ -1299,21 +1460,24 @@
     }
   });
 
-  $('thresholdSlider').addEventListener('input', (e) => {
+  $('thresholdSlider').addEventListener('input', function (e) {
     currentThreshold = parseFloat(e.target.value);
     $('vThresh').textContent = currentThreshold.toFixed(2);
+    sfx.click();
   });
 
-  startBtn.addEventListener('click', () => startFlow(true));
+  startBtn.addEventListener('click', function () { startFlow(true); });
 
   /* =========================================================
      KEYBOARD SHORTCUTS
      ========================================================= */
-  window.addEventListener('keydown', (e) => {
+  window.addEventListener('keydown', function (e) {
     if (!running) return;
     switch (e.key.toLowerCase()) {
       case 'm': document.querySelector('[data-act="mirror"]').click(); break;
       case 'b': document.querySelector('[data-act="boxes"]').click(); break;
+      case 'r': document.querySelector('[data-act="rotate"]').click(); break;
+      case 's': document.querySelector('[data-act="sound"]').click(); break;
       case 'f': toggleFullscreen(); break;
       case 'escape': stopCamera(); break;
     }
@@ -1322,16 +1486,15 @@
   /* =========================================================
      CLEANUP
      ========================================================= */
-  window.addEventListener('beforeunload', () => {
-    if (stream) stream.getTracks().forEach((t) => t.stop());
+  window.addEventListener('beforeunload', function () {
+    if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
   });
 
   /* =========================================================
      INITIAL STATE
      ========================================================= */
-  document.querySelector('[data-act="mirror"]').classList.add('active');
-  video.classList.add('mirror');
   resize();
+  applyVideoTransform();
 
 })();
 </script>
