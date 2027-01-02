@@ -466,10 +466,6 @@
 
   /* =========================================================
      LOW-POWER DETECTION
-     =========================================================
-     Only throttle genuinely old hardware. Modern phones (4+ cores,
-     4+ GB RAM) run full quality. This avoids punishing every
-     mobile user with a 480p camera.
      ========================================================= */
   const cores = navigator.hardwareConcurrency || 4;
   const memory = navigator.deviceMemory || 4;
@@ -479,9 +475,6 @@
 
   /* =========================================================
      CAMERA QUALITY
-     =========================================================
-     Request 1080p @ 30fps. The browser negotiates down if the
-     camera can't handle it, so this is safe on all devices.
      ========================================================= */
   const CAM_WIDTH_IDEAL  = 1920;
   const CAM_HEIGHT_IDEAL = 1080;
@@ -613,9 +606,6 @@
   }
   function setModelStatus(text){ modelStatus.textContent = 'MODEL: ' + text; }
 
-  /* =========================================================
-     SWITCH BUTTON LABEL — shows which camera it will switch TO
-     ========================================================= */
   function updateSwitchButton(){
     if (!btnSwitch) return;
     btnSwitch.textContent = currentFacing === 'environment' ? '↔ Front' : '↔ Back';
@@ -643,7 +633,7 @@
   }
 
   /* =========================================================
-     RESIZE — DPR capped at 2 for crisp overlay everywhere
+     RESIZE
      ========================================================= */
   function resize(){
     const r = stage.getBoundingClientRect();
@@ -770,8 +760,7 @@
   }
 
   /* =========================================================
-     CAMERA ACQUISITION — requests high quality, tries exact
-     facingMode first, falls back to ideal.
+     CAMERA ACQUISITION
      ========================================================= */
   function makeConstraints(facing, exact){
     const videoConstraints = {
@@ -804,7 +793,66 @@
   }
 
   /* =========================================================
-     START CAMERA — back camera default
+     OPTIMIZE CAMERA SETTINGS
+     =========================================================
+     Requests continuous AF / AE / AWB when supported, then reads
+     back the real negotiated settings and puts them in the HUD.
+     ========================================================= */
+  async function optimizeCameraSettings() {
+    if (!stream) return;
+
+    const track = stream.getVideoTracks()[0];
+    if (!track) return;
+
+    videoTrack = track;
+
+    try {
+      const caps = track.getCapabilities?.() || {};
+      const advanced = [];
+
+      // Only request settings supported by this camera.
+      if (caps.focusMode?.includes('continuous')) {
+        advanced.push({ focusMode: 'continuous' });
+      }
+
+      if (caps.exposureMode?.includes('continuous')) {
+        advanced.push({ exposureMode: 'continuous' });
+      }
+
+      if (caps.whiteBalanceMode?.includes('continuous')) {
+        advanced.push({ whiteBalanceMode: 'continuous' });
+      }
+
+      if (advanced.length) {
+        await track.applyConstraints({ advanced });
+      }
+    } catch (err) {
+      console.warn(
+        '[SPECTRE] Optional camera settings unavailable:',
+        err
+      );
+    }
+
+    // Display the real settings negotiated by the browser.
+    const settings = track.getSettings();
+
+    console.info('[SPECTRE] Actual camera settings:', {
+      width: settings.width,
+      height: settings.height,
+      frameRate: settings.frameRate,
+      facingMode: settings.facingMode,
+      focusMode: settings.focusMode,
+      zoom: settings.zoom
+    });
+
+    $('vRes').textContent =
+      settings.width && settings.height
+        ? `${settings.width}×${settings.height}`
+        : 'Unknown';
+  }
+
+  /* =========================================================
+     START CAMERA
      ========================================================= */
   async function startCamera(){
     if (stream) return;
@@ -839,6 +887,9 @@
     try { await video.play(); } catch(e){}
     await waitForVideoReady(video);
 
+    // Optimize focus / exposure / white balance and report real resolution
+    await optimizeCameraSettings();
+
     mirrorOn = (currentFacing === 'user');
     mirrorBtn.classList.toggle('active', mirrorOn);
     updateCameraHUD();
@@ -853,10 +904,6 @@
 
   /* =========================================================
      SWITCH CAMERA — multi-strategy
-     =========================================================
-     Strategy 1: acquire new while old runs (Android — fast)
-     Strategy 2: stop old, then acquire (iOS-safe)
-     Strategy 3: restore old camera if both fail
      ========================================================= */
   async function switchCamera(){
     if (!stream || switchingCamera) return;
@@ -888,6 +935,7 @@
           video.srcObject = stream;
           try { await video.play(); } catch(e){}
           await waitForVideoReady(video);
+          await optimizeCameraSettings();
         } catch(e3){
           setCamStatus('amber','CAMERA ERROR');
         }
@@ -899,7 +947,6 @@
       }
     }
 
-    // Success — swap the stream
     if (!stoppedOld && stream) {
       stream.getTracks().forEach(t=>t.stop());
     }
@@ -909,11 +956,12 @@
     try { await video.play(); } catch(e){}
     await waitForVideoReady(video);
 
-    // Front camera mirrors automatically, back camera doesn't
+    // Optimize settings for the new camera and refresh RES readout
+    await optimizeCameraSettings();
+
     mirrorOn = (currentFacing === 'user');
     mirrorBtn.classList.toggle('active', mirrorOn);
 
-    // Reset tracking and zoom for the new camera
     tracks = []; objectTracks = [];
     zoomLevel = 1; usingNativeZoom = false; videoTrack = null;
 
@@ -1022,14 +1070,12 @@
       frameCount = 0; fpsTimer = now;
     }
 
-    // Face detection — throttled on low power only
     const faceInterval = LOW_POWER ? 100 : 0;
     if (detector && video.currentTime !== lastVideoTime && (now - lastDetectTime) >= faceInterval){
       lastVideoTime = video.currentTime; lastDetectTime = now;
       runFaceDetection();
     }
 
-    // Object detection — always throttled more aggressively
     const objectInterval = LOW_POWER ? 400 : 200;
     if (objectsOn && objectDetector &&
         video.currentTime !== lastObjectVideoTime &&
@@ -1256,7 +1302,6 @@
     // CROSSHAIR RETICLE
     drawCrosshair(W/2, H/2);
 
-    // Object boxes first (under faces)
     if (objectsOn && video.videoWidth > 0){
       for (const t of objectTracks){
         if (t.alpha <= 0.01) continue;
@@ -1264,7 +1309,6 @@
       }
     }
 
-    // Face boxes on top
     if (boxesOn && video.videoWidth > 0){
       for (const t of tracks){
         if (t.alpha <= 0.01) continue;
@@ -1418,51 +1462,90 @@
   }
 
   /* =========================================================
-     PHOTO CAPTURE
+     PHOTO CAPTURE — native resolution, zoom crop, no HUD
      ========================================================= */
-  function capturePhoto(){
+  function capturePhoto() {
     if (photoBusy) return;
-    if (!video.videoWidth || !video.videoHeight){ toast('NO FRAME', 1500); return; }
+
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+
+    if (!vw || !vh || video.readyState < 2) {
+      toast('NO FRAME AVAILABLE', 1500);
+      return;
+    }
+
     photoBusy = true;
     sfx.shutter();
     triggerFlash();
-    const vw = video.videoWidth, vh = video.videoHeight;
-    const c = document.createElement('canvas');
-    c.width = Math.round(W*DPR); c.height = Math.round(H*DPR);
-    const cx = c.getContext('2d');
-    cx.scale(DPR, DPR);
-    cx.save();
-    cx.translate(W/2, H/2);
-    if (mirrorOn) cx.scale(-1,1);
-    const S = getDigitalZoom(); cx.scale(S, S);
-    const coverScale = Math.max(W/vw, H/vh);
-    const dw = vw*coverScale, dh = vh*coverScale;
-    cx.drawImage(video, -dw/2, -dh/2, dw, dh);
-    cx.restore();
-    cx.setTransform(1,0,0,1,0,0);
-    cx.drawImage(overlay, 0, 0, c.width, c.height);
-    const filename = 'spectre_' + Date.now() + '.jpg';
-    if (c.toBlob){
-      c.toBlob(blob=>{
-        if (!blob){ photoBusy=false; toast('CAPTURE FAILED', 1800); return; }
+
+    try {
+      // Use the camera's actual frame dimensions,
+      // not the phone screen's dimensions.
+      const canvas = document.createElement('canvas');
+      canvas.width = vw;
+      canvas.height = vh;
+
+      const c = canvas.getContext('2d', {
+        alpha: false
+      });
+
+      if (!c) throw new Error('Canvas unavailable');
+
+      const zoom = Math.max(1, getDigitalZoom());
+      const cropW = vw / zoom;
+      const cropH = vh / zoom;
+      const sx = (vw - cropW) / 2;
+      const sy = (vh - cropH) / 2;
+
+      c.save();
+      c.translate(vw / 2, vh / 2);
+
+      if (mirrorOn) c.scale(-1, 1);
+
+      c.drawImage(
+        video,
+        sx, sy, cropW, cropH,
+        -vw / 2, -vh / 2, vw, vh
+      );
+
+      c.restore();
+
+      const filename = 'spectre_' + Date.now() + '.jpg';
+
+      canvas.toBlob(blob => {
+        if (!blob) {
+          photoBusy = false;
+          toast('PHOTO ENCODING FAILED', 1800);
+          return;
+        }
+
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = url; a.download = filename;
-        document.body.appendChild(a); a.click(); document.body.removeChild(a);
-        setTimeout(()=>URL.revokeObjectURL(url), 1500);
+
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+
         photoBusy = false;
-        toast('SAVED: ' + filename, 2000);
-      }, 'image/jpeg', 0.92);
-    } else {
-      try {
-        const url = c.toDataURL('image/jpeg', 0.92);
-        const a = document.createElement('a');
-        a.href = url; a.download = filename; a.click();
-        photoBusy = false; toast('SAVED', 2000);
-      } catch(e){ photoBusy=false; toast('CAPTURE FAILED', 1800); }
+        toast(
+          'SAVED ' + vw + '×' + vh,
+          2200
+        );
+        addEvent('PHOTO ' + vw + '×' + vh);
+      }, 'image/jpeg', 0.98);
+
+    } catch (err) {
+      photoBusy = false;
+      toast('CAPTURE FAILED', 1800);
+      console.error('[SPECTRE] Photo capture:', err);
     }
-    addEvent('PHOTO');
   }
+
   let flashTimer = null;
   function triggerFlash(){
     flashEl.classList.add('active');
@@ -1480,7 +1563,11 @@
     for (const t of visible) confSum += t.score;
     const avgConf = n ? Math.round((confSum/n)*100) : 0;
     $('vFps').textContent = fps;
-    $('vRes').textContent = video.videoWidth ? (video.videoWidth+'×'+video.videoHeight) : '—';
+    // RES is updated by optimizeCameraSettings() — only set a fallback
+    // here if it's still showing the placeholder
+    if ($('vRes').textContent === '—' && video.videoWidth) {
+      $('vRes').textContent = video.videoWidth + '×' + video.videoHeight;
+    }
     $('vFaces').textContent = n;
     $('vObjects').textContent = objectsCount;
     $('vDetect').textContent = lastDetectMs ? lastDetectMs.toFixed(1)+'ms' : '0ms';
