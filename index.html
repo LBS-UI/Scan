@@ -312,6 +312,183 @@
     .activity-panel{ width:120px; }
     .clock{ font-size:12px; }
   }
+
+  /* =========================================================
+     SAFE AREA SUPPORT — notched phones
+     =========================================================
+     HUD elements are padded away from notches / home bar.
+     Video stays full-bleed (behind notch) which is desired.
+     ========================================================= */
+  .hud-top{
+    padding-top: max(8px, env(safe-area-inset-top, 0px) + 4px);
+    padding-left: max(10px, env(safe-area-inset-left, 0px) + 6px);
+    padding-right: max(10px, env(safe-area-inset-right, 0px) + 6px);
+  }
+  .hud-bottom{
+    padding-left: max(8px, env(safe-area-inset-left, 0px) + 4px);
+    padding-right: max(8px, env(safe-area-inset-right, 0px) + 4px);
+  }
+  .controls{
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    padding-left: max(6px, env(safe-area-inset-left, 0px) + 2px);
+    padding-right: max(6px, env(safe-area-inset-right, 0px) + 2px);
+  }
+
+  /* =========================================================
+     PORTRAIT LAYOUT — phone held vertically
+     =========================================================
+     Two-panel bottom bar becomes two stacked full-width
+     panels. Left panel uses a 2-column grid. Buttons become
+     a strict 5-per-row grid (2 rows).
+     ========================================================= */
+  @media (orientation: portrait) {
+    .hud-top{
+      padding-top: max(6px, env(safe-area-inset-top, 0px) + 2px);
+      padding-left: max(8px, env(safe-area-inset-left, 0px) + 4px);
+      padding-right: max(8px, env(safe-area-inset-right, 0px) + 4px);
+    }
+    .brand{ font-size:10px; letter-spacing:.14em; }
+    .clock{ font-size:12px; }
+    .sub{ font-size:7px; }
+    .dot{ width:5px; height:5px; }
+
+    /* Activity panel — smaller, tucked top-right */
+    .activity-panel{
+      width:106px;
+      top:42px;
+      right:5px;
+      padding:3px 5px;
+    }
+    .activity-panel::before, .activity-panel::after{ width:5px; height:5px; }
+    .act-head{ font-size:6px; letter-spacing:.1em;
+      margin-bottom:2px; padding-bottom:2px; }
+    .act-body{ max-height:42px; gap:1px; }
+    .act-item{ font-size:6px; gap:4px; line-height:1.25; }
+    .act-empty{ font-size:6px; }
+
+    /* Bottom panels — stack vertically, full width */
+    .hud-bottom{
+      flex-direction: column;
+      align-items: stretch;
+      bottom: 66px;
+      padding: 0 5px;
+      gap: 3px;
+    }
+    .hud-bottom .panel{
+      width: 100%;
+      padding: 3px 6px;
+    }
+
+    /* Left panel becomes a 2-column grid (FPS|RES, FACES|OBJ, CAM full) */
+    .hud-bottom .panel:first-child{
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1px 8px;
+    }
+    .hud-bottom .panel:first-child .kv:nth-child(5){
+      grid-column: 1 / -1;
+    }
+
+    .kv{ font-size:7px; gap:6px; padding:1px 0; }
+    .kv span{ font-size:6.5px; }
+    .kv b{ font-size:7px; }
+
+    .thresh-row{ margin-top:2px; padding-top:2px; }
+    .zoom-row{ margin-top:2px; gap:3px; }
+    .zoom-btn{ width:16px; height:16px; font-size:11px; }
+    input[type="range"]::-webkit-slider-thumb{ width:12px; height:12px; }
+    input[type="range"]::-moz-range-thumb{ width:12px; height:12px; }
+
+    /* Buttons — strict 5 per row, 2 rows total */
+    .controls{
+      bottom: calc(4px + env(safe-area-inset-bottom, 0px));
+      left: 0; right: 0;
+      transform: none;
+      padding: 0 4px;
+      gap: 3px;
+      max-width: 100vw;
+      justify-content: center;
+    }
+    .controls button{
+      flex: 0 0 calc(20% - 2.4px);
+      padding: 5px 2px;
+      font-size: 6px;
+      letter-spacing: 0.01em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      border-radius: 3px;
+      text-align: center;
+    }
+
+    .disclaimer{ display: none; }
+
+    /* Toast floats above the panels */
+    #toast{
+      bottom: 210px;
+      padding: 6px 12px;
+      font-size: 8px;
+    }
+    #hud-hint{
+      bottom: 210px;
+      font-size: 7px;
+      padding: 3px 8px;
+    }
+  }
+
+  /* Very short portrait (iPhone SE, 568px tall) */
+  @media (orientation: portrait) and (max-height: 640px) {
+    .activity-panel{ display: none; }
+    .hud-bottom{ bottom: 58px; }
+    .kv{ font-size: 6.5px; }
+    .controls button{ font-size: 5.5px; padding: 4px 1px; }
+    #toast, #hud-hint{ bottom: 175px; }
+  }
+
+  /* Very narrow portrait (≤360px wide) */
+  @media (orientation: portrait) and (max-width: 360px) {
+    .controls button{ font-size: 5.5px; padding: 4px 1px; }
+  }
+
+  /* =========================================================
+     SHORT LANDSCAPE — phone held sideways
+     =========================================================
+     Screen height ~390px. Everything compressed vertically,
+     activity panel hidden for room.
+     ========================================================= */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .hud-top{
+      padding-top: max(4px, env(safe-area-inset-top, 0px) + 2px);
+      padding-left: max(10px, env(safe-area-inset-left, 0px) + 8px);
+      padding-right: max(10px, env(safe-area-inset-right, 0px) + 8px);
+    }
+    .brand{ font-size:10px; }
+    .clock{ font-size:12px; }
+    .sub{ font-size:7px; }
+    .activity-panel{ display: none; }
+
+    .hud-bottom{
+      bottom: 40px;
+      padding-left: max(8px, env(safe-area-inset-left, 0px) + 6px);
+      padding-right: max(8px, env(safe-area-inset-right, 0px) + 6px);
+    }
+    .kv{ font-size:7px; gap:8px; padding:0.5px 0; }
+    .thresh-row{ margin-top:2px; padding-top:2px; }
+
+    .controls{
+      bottom: calc(4px + env(safe-area-inset-bottom, 0px));
+      gap: 3px;
+    }
+    .controls button{
+      padding: 4px 6px;
+      font-size: 6.5px;
+      letter-spacing: 0.02em;
+    }
+
+    .disclaimer{ display: none; }
+    #toast{ bottom: 56px; font-size: 8px; padding: 6px 12px; }
+    #hud-hint{ bottom: 56px; font-size: 7px; }
+  }
 </style>
 </head>
 <body>
@@ -400,7 +577,7 @@
       </div>
       <div id="bootStatus">READY TO INITIALIZE</div>
       <button id="startBtn">▶ Start Camera</button>
-      <p class="hint">Rear camera default · Switch front/back anytime with the ↔ button · Tap video to hide HUD</p>
+      <p class="hint">Rear camera default · Switch front/back anytime · Works in portrait or landscape</p>
       <div id="bootError"></div>
     </div>
   </div>
@@ -431,7 +608,7 @@
   const OBJECT_MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite';
 
   /* =========================================================
-     DEVICE TIER — decides how aggressive to throttle
+     DEVICE TIER
      ========================================================= */
   const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   const cores = navigator.hardwareConcurrency || 4;
@@ -441,12 +618,7 @@
   if (LOW_POWER) document.body.classList.add('low-power');
 
   /* =========================================================
-     PERFORMANCE TUNING — THE MAIN LAG FIX
-     =========================================================
-     Detection is now decoupled from the render loop entirely.
-     Previously face detection ran every video frame (~30fps).
-     Now it runs at 6–15fps depending on device — a 2-5x cut in
-     GPU work with no visible difference to tracking responsiveness.
+     PERFORMANCE TUNING
      ========================================================= */
   const DETECT_FPS      = LOW_POWER ? 5 : (isMobile ? 8 : 12);
   const OBJECT_FPS      = LOW_POWER ? 2 : (isMobile ? 3 : 4);
@@ -454,9 +626,6 @@
   const DETECT_INTERVAL = 1000 / DETECT_FPS;
   const OBJECT_INTERVAL = 1000 / OBJECT_FPS;
   const RENDER_INTERVAL = 1000 / RENDER_FPS;
-
-  /* DPR — overlay canvas pixels per CSS pixel.
-     2x on modern devices (crisp), 1x on low power (fast). */
   const MAX_DPR = LOW_POWER ? 1 : 2;
 
   const CAM_WIDTH_IDEAL  = 1920;
@@ -478,7 +647,6 @@
   let objectTracks=[], nextObjectId=1;
   let objectBusy=false, objectsCount=0;
 
-  // Detection serialization — only one detection in flight at a time
   let detectionBusy = false;
 
   let currentFacing='environment';
@@ -495,7 +663,6 @@
 
   let events=[], photoBusy=false, switchingCamera=false;
 
-  // Pre-rendered layers (major perf win — see rebuildStaticLayer)
   let staticLayer=null;
   let sweepLayer=null;
 
@@ -616,7 +783,7 @@
   }
 
   /* =========================================================
-     RESIZE — rebuilds cached layers
+     RESIZE — fires on orientation change, rebuilds layers
      ========================================================= */
   function resize(){
     const r = stage.getBoundingClientRect();
@@ -634,16 +801,27 @@
   let resizeTimer=null;
   function scheduleResize(){ clearTimeout(resizeTimer); resizeTimer=setTimeout(resize,120); }
   window.addEventListener('resize', scheduleResize);
-  window.addEventListener('orientationchange', ()=>setTimeout(resize,300));
 
   /* =========================================================
-     PRE-RENDERED LAYERS — THE OTHER BIG PERF WIN
+     ORIENTATION CHANGE — iOS Safari needs a video nudge
      =========================================================
-     The grid (22 lines), frame brackets (8 lines), edge ticks
-     (22 lines) never change. Previously they were redrawn every
-     single frame = ~52 canvas draw ops × 30fps = 1560 ops/sec.
-     Now: drawn once to an offscreen canvas, blitted each frame
-     as a single GPU-accelerated copy.
+     On some iOS versions the video stops rendering after
+     orientation change until play() is called again.
+     The resize is delayed to let the browser finish its
+     layout reflow.
+     ========================================================= */
+  window.addEventListener('orientationchange', () => {
+    setTimeout(() => {
+      resize();
+      // If the video got stuck, nudge it back
+      if (video.readyState >= 2 && video.paused) {
+        video.play().catch(()=>{});
+      }
+    }, 300);
+  });
+
+  /* =========================================================
+     PRE-RENDERED LAYERS
      ========================================================= */
   function rebuildStaticLayer(){
     if (!W || !H) return;
@@ -653,7 +831,6 @@
     const s = staticLayer.getContext('2d');
     s.setTransform(DPR, 0, 0, DPR, 0, 0);
 
-    // Grid (skipped on low power — saves pixels but costs nothing to skip)
     if (!LOW_POWER){
       s.strokeStyle = 'rgba(85,224,255,0.055)';
       s.lineWidth = 1;
@@ -664,10 +841,8 @@
       s.stroke();
     }
 
-    // Frame brackets — always
     drawBrackets(s, 16, 16, W-32, H-32, 28, 'rgba(85,224,255,0.5)', 1.5, null);
 
-    // Edge ticks (skipped on low power)
     if (!LOW_POWER){
       s.strokeStyle = 'rgba(85,224,255,0.25)';
       s.lineWidth = 1;
@@ -691,7 +866,6 @@
     s.setTransform(DPR, 0, 0, DPR, 0, 0);
 
     if (LOW_POWER){
-      // Simple 2-band sweep for low power
       s.fillStyle = 'rgba(85,224,255,0.10)';
       s.fillRect(0, 0, W, 60);
       s.fillStyle = 'rgba(85,224,255,0.22)';
@@ -928,7 +1102,7 @@
   }
 
   /* =========================================================
-     SWITCH CAMERA — multi-strategy
+     SWITCH CAMERA
      ========================================================= */
   async function switchCamera(){
     if (!stream || switchingCamera) return;
@@ -1068,14 +1242,7 @@
   }
 
   /* =========================================================
-     MAIN LOOP — DECOUPLED RENDER + DETECTION
-     =========================================================
-     Previously both detection AND rendering ran every rAF
-     (60fps desktop, or ~30fps mobile). Now:
-     - Rendering: throttled to RENDER_FPS (30/20)
-     - Face detection: throttled to DETECT_FPS (12/8/5)
-     - Object detection: throttled to OBJECT_FPS (4/3/2)
-     - Only ONE detection in flight at a time (serialized)
+     MAIN LOOP
      ========================================================= */
   function startDetection(){
     running = true;
@@ -1100,7 +1267,6 @@
       frameCount = 0; fpsTimer = now;
     }
 
-    /* ---- DETECTION: serialized, throttled ---- */
     if (!detectionBusy) {
       const needFace = detector
         && video.currentTime !== lastVideoTime
@@ -1126,19 +1292,15 @@
     updateTracks();
     updateObjectTracks();
 
-    /* ---- RENDERING: throttled ---- */
     if (now - lastRenderTime >= RENDER_INTERVAL) {
       lastRenderTime = now;
-      // Advance sweep by wall-clock time (independent of render rate)
       const dt = now - lastScanTime;
       lastScanTime = now;
-      scanPos += dt / 8000;  // full sweep every 8 seconds
+      scanPos += dt / 8000;
       if (scanPos > 1) scanPos -= 1;
-
       render();
     }
 
-    /* ---- HUD text: throttled ---- */
     const hudInterval = LOW_POWER ? 250 : 130;
     if (now - lastHud > hudInterval){ lastHud = now; updateHUD(); }
   }
@@ -1307,31 +1469,25 @@
   }
 
   /* =========================================================
-     RENDERING — pre-rendered layer blits + minimal dynamic draws
+     RENDERING
      ========================================================= */
   function render(){
     if (!W || !H) return;
     if (!staticLayer || !sweepLayer) return;
 
     ctx.clearRect(0, 0, W, H);
-
-    // 1. Static layer blit (grid, brackets, ticks — pre-rendered)
     ctx.drawImage(staticLayer, 0, 0, W, H);
 
-    // 2. Sweep band blit (pre-rendered gradient — 1 copy)
     const sy = scanPos * H;
     ctx.drawImage(sweepLayer, 0, sy - 150, W, 153);
 
-    // 3. Bright scan line (no shadow — glow via double-stroke below)
     ctx.fillStyle = 'rgba(190,240,255,0.28)';
     ctx.fillRect(0, sy - 2, W, 5);
     ctx.fillStyle = 'rgba(190,240,255,0.95)';
     ctx.fillRect(0, sy, W, 1.6);
 
-    // 4. Crosshair reticle (pulsing, so dynamic)
     drawCrosshair(W/2, H/2);
 
-    // 5. Object boxes (drawn under faces)
     if (objectsOn && video.videoWidth > 0){
       for (const t of objectTracks){
         if (t.alpha <= 0.01) continue;
@@ -1339,7 +1495,6 @@
       }
     }
 
-    // 6. Face boxes (top layer)
     if (boxesOn && video.videoWidth > 0){
       for (const t of tracks){
         if (t.alpha <= 0.01) continue;
@@ -1476,9 +1631,6 @@
     ctx.restore();
   }
 
-  /* drawBrackets — takes ctx so it works on both main canvas and
-     offscreen static layer. Optional glow via double-stroke (much
-     cheaper than shadowBlur on mobile GPUs). */
   function drawBrackets(c, x, y, w, h, len, color, lw, glowColor){
     if (glowColor){
       c.save();
