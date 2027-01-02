@@ -313,12 +313,7 @@
     .clock{ font-size:12px; }
   }
 
-  /* =========================================================
-     SAFE AREA SUPPORT — notched phones
-     =========================================================
-     HUD elements are padded away from notches / home bar.
-     Video stays full-bleed (behind notch) which is desired.
-     ========================================================= */
+  /* SAFE AREA SUPPORT */
   .hud-top{
     padding-top: max(8px, env(safe-area-inset-top, 0px) + 4px);
     padding-left: max(10px, env(safe-area-inset-left, 0px) + 6px);
@@ -334,13 +329,7 @@
     padding-right: max(6px, env(safe-area-inset-right, 0px) + 2px);
   }
 
-  /* =========================================================
-     PORTRAIT LAYOUT — phone held vertically
-     =========================================================
-     Two-panel bottom bar becomes two stacked full-width
-     panels. Left panel uses a 2-column grid. Buttons become
-     a strict 5-per-row grid (2 rows).
-     ========================================================= */
+  /* PORTRAIT LAYOUT */
   @media (orientation: portrait) {
     .hud-top{
       padding-top: max(6px, env(safe-area-inset-top, 0px) + 2px);
@@ -352,7 +341,6 @@
     .sub{ font-size:7px; }
     .dot{ width:5px; height:5px; }
 
-    /* Activity panel — smaller, tucked top-right */
     .activity-panel{
       width:106px;
       top:42px;
@@ -366,7 +354,6 @@
     .act-item{ font-size:6px; gap:4px; line-height:1.25; }
     .act-empty{ font-size:6px; }
 
-    /* Bottom panels — stack vertically, full width */
     .hud-bottom{
       flex-direction: column;
       align-items: stretch;
@@ -378,8 +365,6 @@
       width: 100%;
       padding: 3px 6px;
     }
-
-    /* Left panel becomes a 2-column grid (FPS|RES, FACES|OBJ, CAM full) */
     .hud-bottom .panel:first-child{
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -399,7 +384,6 @@
     input[type="range"]::-webkit-slider-thumb{ width:12px; height:12px; }
     input[type="range"]::-moz-range-thumb{ width:12px; height:12px; }
 
-    /* Buttons — strict 5 per row, 2 rows total */
     .controls{
       bottom: calc(4px + env(safe-area-inset-bottom, 0px));
       left: 0; right: 0;
@@ -423,7 +407,6 @@
 
     .disclaimer{ display: none; }
 
-    /* Toast floats above the panels */
     #toast{
       bottom: 210px;
       padding: 6px 12px;
@@ -436,7 +419,6 @@
     }
   }
 
-  /* Very short portrait (iPhone SE, 568px tall) */
   @media (orientation: portrait) and (max-height: 640px) {
     .activity-panel{ display: none; }
     .hud-bottom{ bottom: 58px; }
@@ -445,17 +427,10 @@
     #toast, #hud-hint{ bottom: 175px; }
   }
 
-  /* Very narrow portrait (≤360px wide) */
   @media (orientation: portrait) and (max-width: 360px) {
     .controls button{ font-size: 5.5px; padding: 4px 1px; }
   }
 
-  /* =========================================================
-     SHORT LANDSCAPE — phone held sideways
-     =========================================================
-     Screen height ~390px. Everything compressed vertically,
-     activity panel hidden for room.
-     ========================================================= */
   @media (orientation: landscape) and (max-height: 500px) {
     .hud-top{
       padding-top: max(4px, env(safe-area-inset-top, 0px) + 2px);
@@ -670,7 +645,7 @@
   const pad2 = n => String(n).padStart(2,'0');
 
   /* =========================================================
-     AUDIO
+     AUDIO — base tone generator (used for most sfx)
      ========================================================= */
   let audioCtx = null;
   function ensureAudio(){
@@ -697,10 +672,90 @@
       osc.start(t); osc.stop(t+dur+0.03);
     } catch(e){}
   }
+
+  /* =========================================================
+     SCANNER AUDIO — user-provided dedicated audio system
+     =========================================================
+     Own AudioContext + own enable flag. Used for the main
+     scanner beeps: startup, face-detected, photo-capture.
+     ========================================================= */
+  let scannerAudio = null;
+  let scannerSoundEnabled = true;
+
+  function initScannerAudio() {
+    if (!scannerAudio) {
+      scannerAudio = new (window.AudioContext || window.webkitAudioContext)();
+    }
+
+    if (scannerAudio.state === "suspended") {
+      scannerAudio.resume();
+    }
+  }
+
+  function playScannerBeep(
+    frequency = 880,
+    duration = 0.09,
+    volume = 0.045
+  ) {
+    if (!scannerSoundEnabled) return;
+
+    initScannerAudio();
+
+    const ctx = scannerAudio;
+    const oscillator = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(
+      frequency,
+      ctx.currentTime
+    );
+
+    gain.gain.setValueAtTime(volume, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(
+      0.001,
+      ctx.currentTime + duration
+    );
+
+    oscillator.connect(gain);
+    gain.connect(ctx.destination);
+
+    oscillator.start();
+    oscillator.stop(ctx.currentTime + duration);
+  }
+
+  function playScannerStartup() {
+    playScannerBeep(440, 0.12);
+    setTimeout(() => playScannerBeep(660, 0.12), 130);
+    setTimeout(() => playScannerBeep(990, 0.18), 270);
+  }
+
+  function playFaceDetected() {
+    playScannerBeep(1050, 0.07);
+    setTimeout(() => playScannerBeep(1450, 0.10), 90);
+  }
+
+  function playPhotoCapture() {
+    playScannerBeep(1250, 0.045, 0.035);
+    setTimeout(() => playScannerBeep(850, 0.08, 0.035), 65);
+  }
+
+  /* =========================================================
+     SFX — delegates to scanner audio where mapped,
+           falls back to tone() for the rest
+     ========================================================= */
   const sfx = {
-    start(){ tone(392,0.09,0.028,'sine',0); tone(523,0.09,0.028,'sine',0.09); tone(659,0.15,0.032,'sine',0.18); },
+    start(){
+      if (!soundOn) return;
+      initScannerAudio();
+      playScannerStartup();
+    },
     stop(){ tone(659,0.09,0.028,'sine',0); tone(523,0.09,0.028,'sine',0.09); tone(392,0.16,0.028,'sine',0.18); },
-    face(){ tone(880,0.05,0.028,'sine',0); tone(1320,0.09,0.032,'sine',0.06); },
+    face(){
+      if (!soundOn) return;
+      initScannerAudio();
+      playFaceDetected();
+    },
     lost(){ tone(880,0.05,0.026,'sine',0); tone(587,0.10,0.026,'sine',0.06); },
     lock(){ tone(1047,0.06,0.032,'sine',0); tone(1319,0.06,0.032,'sine',0.07); tone(1568,0.14,0.032,'sine',0.14); },
     cameraSwitch(){ tone(1400,0.030,0.026,'square',0); tone(1800,0.025,0.024,'square',0.04); tone(900,0.060,0.020,'sine',0.075); },
@@ -709,7 +764,11 @@
     click(){ tone(1400,0.025,0.015,'square'); },
     reset(){ tone(1318,0.05,0.022,'sine',0); tone(1760,0.07,0.022,'sine',0.055); },
     error(){ tone(220,0.15,0.028,'square',0); tone(165,0.20,0.028,'square',0.15); },
-    shutter(){ tone(2400,0.015,0.030,'square',0); tone(1800,0.020,0.028,'square',0.018); tone(2900,0.015,0.026,'square',0.045); tone(900,0.050,0.018,'sine',0.07); },
+    shutter(){
+      if (!soundOn) return;
+      initScannerAudio();
+      playPhotoCapture();
+    },
     zoomStep(){ tone(1200,0.020,0.018,'sine'); }
   };
 
@@ -783,7 +842,7 @@
   }
 
   /* =========================================================
-     RESIZE — fires on orientation change, rebuilds layers
+     RESIZE
      ========================================================= */
   function resize(){
     const r = stage.getBoundingClientRect();
@@ -802,18 +861,9 @@
   function scheduleResize(){ clearTimeout(resizeTimer); resizeTimer=setTimeout(resize,120); }
   window.addEventListener('resize', scheduleResize);
 
-  /* =========================================================
-     ORIENTATION CHANGE — iOS Safari needs a video nudge
-     =========================================================
-     On some iOS versions the video stops rendering after
-     orientation change until play() is called again.
-     The resize is delayed to let the browser finish its
-     layout reflow.
-     ========================================================= */
   window.addEventListener('orientationchange', () => {
     setTimeout(() => {
       resize();
-      // If the video got stuck, nudge it back
       if (video.readyState >= 2 && video.paused) {
         video.play().catch(()=>{});
       }
@@ -1216,7 +1266,9 @@
       document.body.classList.add('online');
       btnStart.disabled=true; btnStop.disabled=false; btnPhoto.disabled=false;
       if (btnSwitch) btnSwitch.disabled=false;
-      ensureAudio(); sfx.start();
+      ensureAudio();
+      initScannerAudio();
+      sfx.start();
       addEvent('ACTIVE — ' + (currentFacing==='environment'?'BACK':'FRONT'));
       startDetection();
     } catch(err){
@@ -1784,6 +1836,7 @@
   }
   function toggleSound(btn){
     soundOn = !soundOn;
+    scannerSoundEnabled = soundOn;
     btn.classList.toggle('active', soundOn);
     if (soundOn) tone(880,0.05,0.020,'sine',0,true);
     else tone(660,0.05,0.020,'sine',0,true);
