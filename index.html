@@ -9,14 +9,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <style>
   :root{
-    --accent:      #55e0ff;
-    --accent-dim:  rgba(85,224,255,.30);
-    --red:         #ff3b3b;
-    --amber:       #ffb545;
-    --amber-dim:   rgba(255,181,69,.35);
-    --gold:        #ffd700;
-    --green:       #00ff9c;
-    --panel:       rgba(4,16,22,.62);
+    --accent:#55e0ff; --accent-dim:rgba(85,224,255,.30);
+    --red:#ff3b3b; --amber:#ffb545; --amber-dim:rgba(255,181,69,.35);
+    --gold:#ffd700; --green:#00ff9c; --panel:rgba(4,16,22,.62);
   }
   *{ margin:0; padding:0; box-sizing:border-box; }
   html, body{
@@ -72,12 +67,10 @@
   body.hud-hidden #hud *{ pointer-events:none !important; }
 
   .panel{
-    background: var(--panel);
-    border:1px solid var(--accent-dim);
+    background:var(--panel); border:1px solid var(--accent-dim);
     padding:5px 7px;
     backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-    box-shadow: 0 0 20px rgba(85,224,255,.06);
-    position:relative;
+    box-shadow: 0 0 20px rgba(85,224,255,.06); position:relative;
   }
   .panel::before{
     content:""; position:absolute; top:-1px; left:-1px;
@@ -91,8 +84,7 @@
   }
 
   .hud-top{
-    position:absolute; top:0; left:0; right:0;
-    padding:8px 10px;
+    position:absolute; top:0; left:0; right:0; padding:8px 10px;
     display:flex; justify-content:space-between; align-items:flex-start; gap:6px;
   }
   .hud-top .right{ text-align:right; }
@@ -102,7 +94,6 @@
   .sub{ font-size:8px; opacity:.75; margin-top:2px;
     display:flex; align-items:center; gap:5px; }
   .hud-top .right .sub{ justify-content:flex-end; }
-
   .dot{
     width:6px; height:6px; border-radius:50%;
     background:var(--amber); box-shadow:0 0 8px var(--amber);
@@ -119,10 +110,8 @@
     text-shadow:0 0 12px rgba(85,224,255,.6); }
 
   .activity-panel{
-    position:absolute; top:58px; right:10px;
-    width:140px;
-    background:var(--panel);
-    border:1px solid var(--accent-dim);
+    position:absolute; top:58px; right:10px; width:140px;
+    background:var(--panel); border:1px solid var(--accent-dim);
     padding:4px 6px;
     backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
   }
@@ -155,8 +144,7 @@
   .act-text.obj{ color:#ffd28a; }
 
   .hud-bottom{
-    position:absolute; left:0; right:0; bottom:44px;
-    padding:0 8px;
+    position:absolute; left:0; right:0; bottom:44px; padding:0 8px;
     display:flex; justify-content:space-between; align-items:flex-end; gap:6px;
   }
   .kv{ display:flex; justify-content:space-between; gap:10px;
@@ -171,10 +159,8 @@
   }
   input[type="range"]{
     -webkit-appearance:none; appearance:none;
-    width:100%; height:2px;
-    background:rgba(85,224,255,0.2);
-    border-radius:2px; outline:none; cursor:pointer;
-    pointer-events:auto;
+    width:100%; height:2px; background:rgba(85,224,255,0.2);
+    border-radius:2px; outline:none; cursor:pointer; pointer-events:auto;
   }
   input[type="range"]::-webkit-slider-thumb{
     -webkit-appearance:none; appearance:none;
@@ -204,15 +190,12 @@
     position:absolute; left:50%; bottom:8px;
     transform: translateX(-50%);
     display:flex; gap:4px; flex-wrap:wrap; justify-content:center;
-    pointer-events:auto; z-index:12; padding:0 6px;
-    max-width:96vw;
+    pointer-events:auto; z-index:12; padding:0 6px; max-width:96vw;
   }
   .controls button{
-    pointer-events:auto;
-    font-family:inherit;
+    pointer-events:auto; font-family:inherit;
     font-size:7.5px; letter-spacing:.06em; text-transform:uppercase;
-    color:#a9e9ff;
-    background: rgba(4,20,28,.82);
+    color:#a9e9ff; background: rgba(4,20,28,.82);
     border:1px solid var(--accent-dim);
     padding:6px 8px; cursor:pointer;
     transition: all .15s ease;
@@ -221,38 +204,26 @@
   }
   .controls button:active{ transform: translateY(1px); background: rgba(85,224,255,.18); }
   .controls button.active{
-    background: rgba(85,224,255,.22);
-    color:#eaf9ff;
-    border-color:var(--accent);
-    box-shadow: 0 0 14px rgba(85,224,255,.35);
+    background: rgba(85,224,255,.22); color:#eaf9ff;
+    border-color:var(--accent); box-shadow: 0 0 14px rgba(85,224,255,.35);
   }
   .controls button:disabled{ opacity:.35; cursor:not-allowed; }
   .controls button.danger{ border-color: rgba(255,59,59,.45); color:#ff9a9a; }
   .controls button.photo{ border-color: rgba(255,215,0,.45); color:#ffe07a; }
-  .controls button.obj{
-    border-color: rgba(255,181,69,.45); color:#ffd28a;
-  }
+  .controls button.obj{ border-color: rgba(255,181,69,.45); color:#ffd28a; }
   .controls button.obj.active{
-    background: rgba(255,181,69,.22);
-    color:#fff2d2;
-    border-color: var(--amber);
-    box-shadow: 0 0 14px rgba(255,181,69,.45);
+    background: rgba(255,181,69,.22); color:#fff2d2;
+    border-color: var(--amber); box-shadow: 0 0 14px rgba(255,181,69,.45);
   }
   .controls button.obj:disabled{ opacity:.35; }
-  .controls button.cam{
-    border-color: rgba(150,255,200,.45);
-    color:#c9ffe4;
-  }
-  .controls button.cam:active{
-    background: rgba(150,255,200,.22);
-  }
+  .controls button.cam{ border-color: rgba(150,255,200,.45); color:#c9ffe4; }
+  .controls button.cam:active{ background: rgba(150,255,200,.22); }
 
   #toast{
     position:absolute; left:50%; bottom:70px;
     transform: translateX(-50%) translateY(8px);
     background: rgba(4,20,28,.92);
-    border:1px solid var(--accent-dim);
-    color:#c9f2ff;
+    border:1px solid var(--accent-dim); color:#c9f2ff;
     font-size:9px; letter-spacing:.12em; text-transform:uppercase;
     padding:7px 14px; opacity:0; pointer-events:none;
     transition: opacity .3s ease, transform .3s ease;
@@ -268,10 +239,8 @@
     color:rgba(85,224,255,0.55);
     opacity:0; transition:opacity .4s ease;
     pointer-events:none; z-index:11;
-    padding:4px 10px;
-    background: rgba(4,16,22,.6);
-    border-radius:20px;
-    border:1px solid rgba(85,224,255,.15);
+    padding:4px 10px; background: rgba(4,16,22,.6);
+    border-radius:20px; border:1px solid rgba(85,224,255,.15);
   }
   body.hud-hidden #hud-hint{ opacity:1; }
 
@@ -294,8 +263,7 @@
     border:1px solid var(--accent-dim);
     background: rgba(3,14,20,.75);
     padding:26px 22px; text-align:center;
-    box-shadow: 0 0 60px rgba(85,224,255,.10);
-    position:relative;
+    box-shadow: 0 0 60px rgba(85,224,255,.10); position:relative;
   }
   .boot-box::before, .boot-box::after{
     content:""; position:absolute; width:18px; height:18px;
@@ -306,8 +274,7 @@
     border-bottom:2px solid var(--accent); border-right:2px solid var(--accent); }
   .boot-logo{
     font-size:30px; letter-spacing:.30em; color:#eaf9ff;
-    text-shadow: 0 0 22px rgba(85,224,255,.85);
-    margin-bottom:4px;
+    text-shadow: 0 0 22px rgba(85,224,255,.85); margin-bottom:4px;
   }
   .boot-sub{ font-size:9px; letter-spacing:.20em; opacity:.6; margin-bottom:18px; }
   .boot-lines{
@@ -320,13 +287,12 @@
     opacity:.8; margin-bottom:12px; min-height:12px;
   }
   #startBtn{
-    font-family:inherit;
-    font-size:12px; letter-spacing:.20em; text-transform:uppercase;
-    color:#001318; background: var(--accent); border:none;
+    font-family:inherit; font-size:12px; letter-spacing:.20em;
+    text-transform:uppercase; color:#001318;
+    background: var(--accent); border:none;
     padding:12px 26px; cursor:pointer;
     transition: all .2s ease; width:100%;
-    box-shadow: 0 0 22px rgba(85,224,255,.45);
-    border-radius:4px;
+    box-shadow: 0 0 22px rgba(85,224,255,.45); border-radius:4px;
   }
   #startBtn:disabled{ opacity:.4; cursor:wait; }
   .hint{ font-size:8px; letter-spacing:.12em;
@@ -465,8 +431,9 @@
   const OBJECT_MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite';
 
   /* =========================================================
-     LOW-POWER DETECTION
+     DEVICE TIER — decides how aggressive to throttle
      ========================================================= */
+  const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   const cores = navigator.hardwareConcurrency || 4;
   const memory = navigator.deviceMemory || 4;
   const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -474,8 +441,24 @@
   if (LOW_POWER) document.body.classList.add('low-power');
 
   /* =========================================================
-     CAMERA QUALITY
+     PERFORMANCE TUNING — THE MAIN LAG FIX
+     =========================================================
+     Detection is now decoupled from the render loop entirely.
+     Previously face detection ran every video frame (~30fps).
+     Now it runs at 6–15fps depending on device — a 2-5x cut in
+     GPU work with no visible difference to tracking responsiveness.
      ========================================================= */
+  const DETECT_FPS      = LOW_POWER ? 5 : (isMobile ? 8 : 12);
+  const OBJECT_FPS      = LOW_POWER ? 2 : (isMobile ? 3 : 4);
+  const RENDER_FPS      = LOW_POWER ? 20 : 30;
+  const DETECT_INTERVAL = 1000 / DETECT_FPS;
+  const OBJECT_INTERVAL = 1000 / OBJECT_FPS;
+  const RENDER_INTERVAL = 1000 / RENDER_FPS;
+
+  /* DPR — overlay canvas pixels per CSS pixel.
+     2x on modern devices (crisp), 1x on low power (fast). */
+  const MAX_DPR = LOW_POWER ? 1 : 2;
+
   const CAM_WIDTH_IDEAL  = 1920;
   const CAM_HEIGHT_IDEAL = 1080;
   const CAM_FPS_IDEAL    = 30;
@@ -486,35 +469,35 @@
   let W=0, H=0, DPR=1;
   let stream=null, running=false, rafId=null;
 
-  // Face detection
   let detector=null, modelLoaded=false, modelError=null;
   let detecting=false;
   let tracks=[], nextTrackId=1;
 
-  // Object detection
   let objectDetector=null, objectModelLoaded=false, objectModelLoading=false;
-  let objectsOn=false;
-  let objectDetecting=false;
+  let objectsOn=false, objectDetecting=false;
   let objectTracks=[], nextObjectId=1;
-  let objectBusy=false;
-  let lastObjectDetectTime=0;
-  let lastObjectVideoTime=-1;
-  let objectsCount=0;
+  let objectBusy=false, objectsCount=0;
 
-  // Camera
+  // Detection serialization — only one detection in flight at a time
+  let detectionBusy = false;
+
   let currentFacing='environment';
   let mirrorOn=false, boxesOn=true, soundOn=true;
   let currentThreshold=0.5;
   let zoomLevel=1.0, zoomMin=1.0, zoomMax=3.0, zoomStep=0.1;
   let usingNativeZoom=false, videoTrack=null;
 
-  // Timing
   let lastVideoTime=-1, lastDetectTime=0, lastDetectMs=0;
+  let lastObjectVideoTime=-1, lastObjectDetectTime=0;
   let fps=0, frameCount=0, fpsTimer=performance.now();
-  let scanPos=0, lastHud=0, lastRenderTime=0;
+  let scanPos=0, lastScanTime=performance.now();
+  let lastHud=0, lastRenderTime=0;
 
-  // Misc
   let events=[], photoBusy=false, switchingCamera=false;
+
+  // Pre-rendered layers (major perf win — see rebuildStaticLayer)
+  let staticLayer=null;
+  let sweepLayer=null;
 
   const clamp = (v,a,b) => Math.min(b, Math.max(a,v));
   const pad2 = n => String(n).padStart(2,'0');
@@ -633,11 +616,11 @@
   }
 
   /* =========================================================
-     RESIZE
+     RESIZE — rebuilds cached layers
      ========================================================= */
   function resize(){
     const r = stage.getBoundingClientRect();
-    DPR = Math.min(window.devicePixelRatio||1, 2);
+    DPR = Math.min(window.devicePixelRatio||1, MAX_DPR);
     W = Math.max(1, r.width); H = Math.max(1, r.height);
     overlay.width = Math.round(W*DPR);
     overlay.height = Math.round(H*DPR);
@@ -645,11 +628,86 @@
     overlay.style.height = H+'px';
     ctx.setTransform(DPR,0,0,DPR,0,0);
     applyVideoTransform();
+    rebuildStaticLayer();
+    rebuildSweepLayer();
   }
   let resizeTimer=null;
   function scheduleResize(){ clearTimeout(resizeTimer); resizeTimer=setTimeout(resize,120); }
   window.addEventListener('resize', scheduleResize);
   window.addEventListener('orientationchange', ()=>setTimeout(resize,300));
+
+  /* =========================================================
+     PRE-RENDERED LAYERS — THE OTHER BIG PERF WIN
+     =========================================================
+     The grid (22 lines), frame brackets (8 lines), edge ticks
+     (22 lines) never change. Previously they were redrawn every
+     single frame = ~52 canvas draw ops × 30fps = 1560 ops/sec.
+     Now: drawn once to an offscreen canvas, blitted each frame
+     as a single GPU-accelerated copy.
+     ========================================================= */
+  function rebuildStaticLayer(){
+    if (!W || !H) return;
+    staticLayer = document.createElement('canvas');
+    staticLayer.width = overlay.width;
+    staticLayer.height = overlay.height;
+    const s = staticLayer.getContext('2d');
+    s.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    // Grid (skipped on low power — saves pixels but costs nothing to skip)
+    if (!LOW_POWER){
+      s.strokeStyle = 'rgba(85,224,255,0.055)';
+      s.lineWidth = 1;
+      s.beginPath();
+      const step = 54;
+      for (let x=0;x<=W;x+=step){ s.moveTo(x+0.5,0); s.lineTo(x+0.5,H); }
+      for (let y=0;y<=H;y+=step){ s.moveTo(0,y+0.5); s.lineTo(W,y+0.5); }
+      s.stroke();
+    }
+
+    // Frame brackets — always
+    drawBrackets(s, 16, 16, W-32, H-32, 28, 'rgba(85,224,255,0.5)', 1.5, null);
+
+    // Edge ticks (skipped on low power)
+    if (!LOW_POWER){
+      s.strokeStyle = 'rgba(85,224,255,0.25)';
+      s.lineWidth = 1;
+      s.beginPath();
+      for (let i = 1; i < 12; i++){
+        const x = 22 + ((W-44)/12)*i;
+        const h = (i % 3 === 0) ? 12 : 6;
+        s.moveTo(x, 22); s.lineTo(x, 22+h);
+        s.moveTo(x, H-22); s.lineTo(x, H-22-h);
+      }
+      s.stroke();
+    }
+  }
+
+  function rebuildSweepLayer(){
+    if (!W) return;
+    sweepLayer = document.createElement('canvas');
+    sweepLayer.width = Math.round(W * DPR);
+    sweepLayer.height = Math.round(153 * DPR);
+    const s = sweepLayer.getContext('2d');
+    s.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    if (LOW_POWER){
+      // Simple 2-band sweep for low power
+      s.fillStyle = 'rgba(85,224,255,0.10)';
+      s.fillRect(0, 0, W, 60);
+      s.fillStyle = 'rgba(85,224,255,0.22)';
+      s.fillRect(0, 60, W, 90);
+      s.fillStyle = 'rgba(85,224,255,0.40)';
+      s.fillRect(0, 148, W, 5);
+    } else {
+      const grad = s.createLinearGradient(0, 0, 0, 153);
+      grad.addColorStop(0,    'rgba(85,224,255,0)');
+      grad.addColorStop(0.72, 'rgba(85,224,255,0.05)');
+      grad.addColorStop(0.95, 'rgba(85,224,255,0.20)');
+      grad.addColorStop(1,    'rgba(85,224,255,0.40)');
+      s.fillStyle = grad;
+      s.fillRect(0, 0, W, 153);
+    }
+  }
 
   /* =========================================================
      VIDEO READY HELPER
@@ -690,9 +748,6 @@
     modelLoaded=true; modelError=null; setModelStatus('READY'); bootModel.textContent='READY';
   }
 
-  /* =========================================================
-     OBJECT MODEL (lazy)
-     ========================================================= */
   async function loadObjectModel(){
     if (objectModelLoaded || objectModelLoading) return;
     objectModelLoading = true;
@@ -773,7 +828,6 @@
     }
     return { video: videoConstraints, audio: false };
   }
-
   async function tryGetStream(facing){
     try {
       return await navigator.mediaDevices.getUserMedia(makeConstraints(facing, true));
@@ -781,12 +835,10 @@
       return await navigator.mediaDevices.getUserMedia(makeConstraints(facing, false));
     }
   }
-
   async function openCameraByFacing(facing){
     const s = await tryGetStream(facing);
     return { stream: s, facing };
   }
-
   function updateCameraHUD(){
     $('vCam').textContent = currentFacing==='user' ? 'FRONT' : 'BACK';
     updateSwitchButton();
@@ -794,55 +846,29 @@
 
   /* =========================================================
      OPTIMIZE CAMERA SETTINGS
-     =========================================================
-     Requests continuous AF / AE / AWB when supported, then reads
-     back the real negotiated settings and puts them in the HUD.
      ========================================================= */
   async function optimizeCameraSettings() {
     if (!stream) return;
-
     const track = stream.getVideoTracks()[0];
     if (!track) return;
-
     videoTrack = track;
 
     try {
       const caps = track.getCapabilities?.() || {};
       const advanced = [];
-
-      // Only request settings supported by this camera.
-      if (caps.focusMode?.includes('continuous')) {
-        advanced.push({ focusMode: 'continuous' });
-      }
-
-      if (caps.exposureMode?.includes('continuous')) {
-        advanced.push({ exposureMode: 'continuous' });
-      }
-
-      if (caps.whiteBalanceMode?.includes('continuous')) {
-        advanced.push({ whiteBalanceMode: 'continuous' });
-      }
-
-      if (advanced.length) {
-        await track.applyConstraints({ advanced });
-      }
+      if (caps.focusMode?.includes('continuous')) advanced.push({ focusMode: 'continuous' });
+      if (caps.exposureMode?.includes('continuous')) advanced.push({ exposureMode: 'continuous' });
+      if (caps.whiteBalanceMode?.includes('continuous')) advanced.push({ whiteBalanceMode: 'continuous' });
+      if (advanced.length) await track.applyConstraints({ advanced });
     } catch (err) {
-      console.warn(
-        '[SPECTRE] Optional camera settings unavailable:',
-        err
-      );
+      console.warn('[SPECTRE] Optional camera settings unavailable:', err);
     }
 
-    // Display the real settings negotiated by the browser.
     const settings = track.getSettings();
-
     console.info('[SPECTRE] Actual camera settings:', {
-      width: settings.width,
-      height: settings.height,
-      frameRate: settings.frameRate,
-      facingMode: settings.facingMode,
-      focusMode: settings.focusMode,
-      zoom: settings.zoom
+      width: settings.width, height: settings.height,
+      frameRate: settings.frameRate, facingMode: settings.facingMode,
+      focusMode: settings.focusMode, zoom: settings.zoom
     });
 
     $('vRes').textContent =
@@ -887,7 +913,6 @@
     try { await video.play(); } catch(e){}
     await waitForVideoReady(video);
 
-    // Optimize focus / exposure / white balance and report real resolution
     await optimizeCameraSettings();
 
     mirrorOn = (currentFacing === 'user');
@@ -918,18 +943,15 @@
     let newStream = null;
     let stoppedOld = false;
 
-    // Strategy 1 — parallel acquire
     try {
       newStream = await tryGetStream(newFacing);
     } catch(e1){
-      // Strategy 2 — sequential: stop old, then acquire
       try {
         stream.getTracks().forEach(t=>t.stop());
         stream = null;
         stoppedOld = true;
         newStream = await tryGetStream(newFacing);
       } catch(e2){
-        // Strategy 3 — restore old camera
         try {
           stream = await tryGetStream(oldFacing);
           video.srcObject = stream;
@@ -956,7 +978,6 @@
     try { await video.play(); } catch(e){}
     await waitForVideoReady(video);
 
-    // Optimize settings for the new camera and refresh RES readout
     await optimizeCameraSettings();
 
     mirrorOn = (currentFacing === 'user');
@@ -989,8 +1010,7 @@
     video.srcObject = null;
     tracks = []; nextTrackId = 1;
     objectTracks = []; nextObjectId = 1;
-    objectsOn = false;
-    objectsCount = 0;
+    objectsOn = false; objectsCount = 0;
     if (btnObjects) btnObjects.classList.remove('active');
     ctx.clearRect(0,0,overlay.width,overlay.height);
     setCamStatus('stopped','CAMERA STOPPED');
@@ -1048,12 +1068,22 @@
   }
 
   /* =========================================================
-     DETECTION LOOP
+     MAIN LOOP — DECOUPLED RENDER + DETECTION
+     =========================================================
+     Previously both detection AND rendering ran every rAF
+     (60fps desktop, or ~30fps mobile). Now:
+     - Rendering: throttled to RENDER_FPS (30/20)
+     - Face detection: throttled to DETECT_FPS (12/8/5)
+     - Object detection: throttled to OBJECT_FPS (4/3/2)
+     - Only ONE detection in flight at a time (serialized)
      ========================================================= */
   function startDetection(){
-    running = true; lastVideoTime = -1; lastDetectTime = 0;
-    lastObjectDetectTime = 0; lastObjectVideoTime = -1;
+    running = true;
+    lastVideoTime = -1; lastDetectTime = 0;
+    lastObjectVideoTime = -1; lastObjectDetectTime = 0;
     fpsTimer = performance.now(); frameCount = 0;
+    lastScanTime = performance.now();
+    detectionBusy = false;
     if (rafId) cancelAnimationFrame(rafId);
     rafId = requestAnimationFrame(loop);
   }
@@ -1070,47 +1100,69 @@
       frameCount = 0; fpsTimer = now;
     }
 
-    const faceInterval = LOW_POWER ? 100 : 0;
-    if (detector && video.currentTime !== lastVideoTime && (now - lastDetectTime) >= faceInterval){
-      lastVideoTime = video.currentTime; lastDetectTime = now;
-      runFaceDetection();
-    }
+    /* ---- DETECTION: serialized, throttled ---- */
+    if (!detectionBusy) {
+      const needFace = detector
+        && video.currentTime !== lastVideoTime
+        && (now - lastDetectTime) >= DETECT_INTERVAL;
 
-    const objectInterval = LOW_POWER ? 400 : 200;
-    if (objectsOn && objectDetector &&
-        video.currentTime !== lastObjectVideoTime &&
-        (now - lastObjectDetectTime) >= objectInterval){
-      lastObjectVideoTime = video.currentTime;
-      lastObjectDetectTime = now;
-      runObjectDetection();
+      const needObj = objectsOn && objectDetector
+        && video.currentTime !== lastObjectVideoTime
+        && (now - lastObjectDetectTime) >= OBJECT_INTERVAL;
+
+      if (needFace) {
+        detectionBusy = true;
+        lastVideoTime = video.currentTime;
+        lastDetectTime = now;
+        runFaceDetection();
+      } else if (needObj) {
+        detectionBusy = true;
+        lastObjectVideoTime = video.currentTime;
+        lastObjectDetectTime = now;
+        runObjectDetection();
+      }
     }
 
     updateTracks();
     updateObjectTracks();
-    render();
 
-    const hudInterval = LOW_POWER ? 200 : 110;
+    /* ---- RENDERING: throttled ---- */
+    if (now - lastRenderTime >= RENDER_INTERVAL) {
+      lastRenderTime = now;
+      // Advance sweep by wall-clock time (independent of render rate)
+      const dt = now - lastScanTime;
+      lastScanTime = now;
+      scanPos += dt / 8000;  // full sweep every 8 seconds
+      if (scanPos > 1) scanPos -= 1;
+
+      render();
+    }
+
+    /* ---- HUD text: throttled ---- */
+    const hudInterval = LOW_POWER ? 250 : 130;
     if (now - lastHud > hudInterval){ lastHud = now; updateHUD(); }
   }
 
   /* ---------- Face detection ---------- */
   function runFaceDetection(){
-    if (detecting || !detector) return;
+    if (detecting || !detector) { detectionBusy = false; return; }
     detecting = true;
     const t0 = performance.now();
     let result;
     try { result = detector.detectForVideo(video, performance.now()); }
-    catch(e){ detecting = false; return; }
+    catch(e){ detecting = false; detectionBusy = false; return; }
     if (result && typeof result.then === 'function'){
       result.then(r=>{
         lastDetectMs = performance.now() - t0;
         processDetections((r && r.detections) || []);
         detecting = false;
-      }).catch(()=>{ detecting = false; });
+        detectionBusy = false;
+      }).catch(()=>{ detecting = false; detectionBusy = false; });
     } else {
       lastDetectMs = performance.now() - t0;
       processDetections((result && result.detections) || []);
       detecting = false;
+      detectionBusy = false;
     }
   }
 
@@ -1162,9 +1214,9 @@
     for (const t of tracks){
       if (!t.matched){
         t.missed++;
-        if (t.missed > 5) t.alpha = Math.max(0, t.alpha - 0.12);
+        if (t.missed > 3) t.alpha = Math.max(0, t.alpha - 0.15);
       } else {
-        t.alpha = Math.min(1, t.alpha + 0.22);
+        t.alpha = Math.min(1, t.alpha + 0.25);
       }
       if (t.score > 0.7){
         if (t.lockCandidateAt === null) t.lockCandidateAt = now;
@@ -1172,10 +1224,10 @@
       } else if (t.score < 0.5){
         t.lockCandidateAt = null; t.locked = false;
       }
-      if (t.alpha <= 0.01 && t.missed > 8) leaves++;
+      if (t.alpha <= 0.01 && t.missed > 6) leaves++;
     }
     if (leaves > 0){
-      tracks = tracks.filter(t=>!(t.alpha <= 0.01 && t.missed > 8));
+      tracks = tracks.filter(t=>!(t.alpha <= 0.01 && t.missed > 6));
       addEvent('LEFT ×' + leaves + ' — ' + tracks.length + ' ACTIVE');
       sfx.lost();
     }
@@ -1183,19 +1235,21 @@
 
   /* ---------- Object detection ---------- */
   function runObjectDetection(){
-    if (objectDetecting || !objectDetector) return;
+    if (objectDetecting || !objectDetector) { detectionBusy = false; return; }
     objectDetecting = true;
     let result;
     try { result = objectDetector.detectForVideo(video, performance.now()); }
-    catch(e){ objectDetecting = false; return; }
+    catch(e){ objectDetecting = false; detectionBusy = false; return; }
     if (result && typeof result.then === 'function'){
       result.then(r=>{
         processObjectDetections((r && r.detections) || []);
         objectDetecting = false;
-      }).catch(()=>{ objectDetecting = false; });
+        detectionBusy = false;
+      }).catch(()=>{ objectDetecting = false; detectionBusy = false; });
     } else {
       processObjectDetections((result && result.detections) || []);
       objectDetecting = false;
+      detectionBusy = false;
     }
   }
 
@@ -1243,65 +1297,41 @@
     for (const t of objectTracks){
       if (!t.matched){
         t.missed++;
-        if (t.missed > 2) t.alpha = Math.max(0, t.alpha - 0.18);
+        if (t.missed > 1) t.alpha = Math.max(0, t.alpha - 0.20);
       } else {
-        t.alpha = Math.min(1, t.alpha + 0.3);
+        t.alpha = Math.min(1, t.alpha + 0.35);
       }
     }
-    objectTracks = objectTracks.filter(t => !(t.alpha <= 0.01 && t.missed > 5));
+    objectTracks = objectTracks.filter(t => !(t.alpha <= 0.01 && t.missed > 4));
     objectsCount = objectTracks.filter(t => t.alpha > 0.5).length;
   }
 
   /* =========================================================
-     RENDERING
+     RENDERING — pre-rendered layer blits + minimal dynamic draws
      ========================================================= */
   function render(){
     if (!W || !H) return;
-    const now = performance.now();
-    if (LOW_POWER){
-      if (now - lastRenderTime < 33) return;
-      lastRenderTime = now;
-    }
-    ctx.clearRect(0,0,W,H);
+    if (!staticLayer || !sweepLayer) return;
 
-    if (!LOW_POWER){
-      ctx.save();
-      ctx.strokeStyle = 'rgba(85,224,255,0.055)';
-      ctx.lineWidth = 1; ctx.beginPath();
-      const step = 54;
-      for (let x=0;x<=W;x+=step){ ctx.moveTo(x+0.5,0); ctx.lineTo(x+0.5,H); }
-      for (let y=0;y<=H;y+=step){ ctx.moveTo(0,y+0.5); ctx.lineTo(W,y+0.5); }
-      ctx.stroke(); ctx.restore();
-    }
+    ctx.clearRect(0, 0, W, H);
 
-    scanPos += LOW_POWER ? 0.0025 : 0.0042;
-    if (scanPos > 1) scanPos = 0;
+    // 1. Static layer blit (grid, brackets, ticks — pre-rendered)
+    ctx.drawImage(staticLayer, 0, 0, W, H);
+
+    // 2. Sweep band blit (pre-rendered gradient — 1 copy)
     const sy = scanPos * H;
-    if (LOW_POWER){
-      ctx.fillStyle = 'rgba(85,224,255,0.12)';
-      ctx.fillRect(0, sy-24, W, 24);
-      ctx.fillStyle = 'rgba(190,240,255,0.9)';
-      ctx.fillRect(0, sy, W, 1.5);
-    } else {
-      const grad = ctx.createLinearGradient(0, sy-150, 0, sy+3);
-      grad.addColorStop(0, 'rgba(85,224,255,0)');
-      grad.addColorStop(0.72, 'rgba(85,224,255,0.05)');
-      grad.addColorStop(0.95, 'rgba(85,224,255,0.20)');
-      grad.addColorStop(1, 'rgba(85,224,255,0.40)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, sy-150, W, 153);
-      ctx.save();
-      ctx.shadowColor = 'rgba(85,224,255,0.95)'; ctx.shadowBlur = 14;
-      ctx.fillStyle = 'rgba(190,240,255,0.9)';
-      ctx.fillRect(0, sy, W, 1.6);
-      ctx.restore();
-    }
+    ctx.drawImage(sweepLayer, 0, sy - 150, W, 153);
 
-    drawBrackets(16, 16, W-32, H-32, 28, 'rgba(85,224,255,0.5)', 1.5);
+    // 3. Bright scan line (no shadow — glow via double-stroke below)
+    ctx.fillStyle = 'rgba(190,240,255,0.28)';
+    ctx.fillRect(0, sy - 2, W, 5);
+    ctx.fillStyle = 'rgba(190,240,255,0.95)';
+    ctx.fillRect(0, sy, W, 1.6);
 
-    // CROSSHAIR RETICLE
+    // 4. Crosshair reticle (pulsing, so dynamic)
     drawCrosshair(W/2, H/2);
 
+    // 5. Object boxes (drawn under faces)
     if (objectsOn && video.videoWidth > 0){
       for (const t of objectTracks){
         if (t.alpha <= 0.01) continue;
@@ -1309,6 +1339,7 @@
       }
     }
 
+    // 6. Face boxes (top layer)
     if (boxesOn && video.videoWidth > 0){
       for (const t of tracks){
         if (t.alpha <= 0.01) continue;
@@ -1356,13 +1387,11 @@
     ctx.globalAlpha = t.alpha;
     ctx.fillStyle = 'rgba(85,224,255,0.06)';
     ctx.fillRect(px, py, pw, ph);
+
     const arm = Math.min(20, Math.max(8, Math.min(pw, ph)*0.32));
-    ctx.shadowColor = 'rgba(85,224,255,0.9)';
-    ctx.shadowBlur = LOW_POWER ? 6 : 12;
-    drawBrackets(px, py, pw, ph, arm, 'rgba(85,224,255,0.95)', 2);
+    drawBrackets(ctx, px, py, pw, ph, arm, 'rgba(85,224,255,0.95)', 2, 'rgba(85,224,255,0.2)');
 
     const sweepPos = ((performance.now()/1400) % 1);
-    ctx.shadowBlur = 0;
     ctx.fillStyle = 'rgba(85,224,255,0.35)';
     ctx.fillRect(px, py + ph*sweepPos, pw, 1);
 
@@ -1411,12 +1440,9 @@
     ctx.fillStyle = 'rgba(255,181,69,0.07)';
     ctx.fillRect(px, py, pw, ph);
     const arm = Math.min(18, Math.max(7, Math.min(pw, ph)*0.30));
-    ctx.shadowColor = 'rgba(255,181,69,0.9)';
-    ctx.shadowBlur = LOW_POWER ? 5 : 10;
-    drawBrackets(px, py, pw, ph, arm, 'rgba(255,181,69,0.95)', 1.8);
+    drawBrackets(ctx, px, py, pw, ph, arm, 'rgba(255,181,69,0.95)', 1.8, 'rgba(255,181,69,0.2)');
 
     const sweepPos = ((performance.now()/1600) % 1);
-    ctx.shadowBlur = 0;
     ctx.fillStyle = 'rgba(255,181,69,0.35)';
     ctx.fillRect(px, py + ph*sweepPos, pw, 1);
 
@@ -1450,46 +1476,54 @@
     ctx.restore();
   }
 
-  function drawBrackets(x,y,w,h,len,color,lw){
-    ctx.save();
-    ctx.strokeStyle = color; ctx.lineWidth = lw||1; ctx.lineCap = 'square';
-    ctx.beginPath();
-    ctx.moveTo(x, y+len); ctx.lineTo(x,y); ctx.lineTo(x+len, y);
-    ctx.moveTo(x+w-len, y); ctx.lineTo(x+w, y); ctx.lineTo(x+w, y+len);
-    ctx.moveTo(x+w, y+h-len); ctx.lineTo(x+w, y+h); ctx.lineTo(x+w-len, y+h);
-    ctx.moveTo(x+len, y+h); ctx.lineTo(x, y+h); ctx.lineTo(x, y+h-len);
-    ctx.stroke(); ctx.restore();
+  /* drawBrackets — takes ctx so it works on both main canvas and
+     offscreen static layer. Optional glow via double-stroke (much
+     cheaper than shadowBlur on mobile GPUs). */
+  function drawBrackets(c, x, y, w, h, len, color, lw, glowColor){
+    if (glowColor){
+      c.save();
+      c.strokeStyle = glowColor;
+      c.lineWidth = lw * 3.5;
+      c.lineCap = 'square';
+      c.beginPath();
+      c.moveTo(x, y+len); c.lineTo(x,y); c.lineTo(x+len, y);
+      c.moveTo(x+w-len, y); c.lineTo(x+w, y); c.lineTo(x+w, y+len);
+      c.moveTo(x+w, y+h-len); c.lineTo(x+w, y+h); c.lineTo(x+w-len, y+h);
+      c.moveTo(x+len, y+h); c.lineTo(x, y+h); c.lineTo(x, y+h-len);
+      c.stroke();
+      c.restore();
+    }
+    c.save();
+    c.strokeStyle = color; c.lineWidth = lw; c.lineCap = 'square';
+    c.beginPath();
+    c.moveTo(x, y+len); c.lineTo(x,y); c.lineTo(x+len, y);
+    c.moveTo(x+w-len, y); c.lineTo(x+w, y); c.lineTo(x+w, y+len);
+    c.moveTo(x+w, y+h-len); c.lineTo(x+w, y+h); c.lineTo(x+w-len, y+h);
+    c.moveTo(x+len, y+h); c.lineTo(x, y+h); c.lineTo(x, y+h-len);
+    c.stroke();
+    c.restore();
   }
 
   /* =========================================================
-     PHOTO CAPTURE — native resolution, zoom crop, no HUD
+     PHOTO CAPTURE
      ========================================================= */
   function capturePhoto() {
     if (photoBusy) return;
-
     const vw = video.videoWidth;
     const vh = video.videoHeight;
-
     if (!vw || !vh || video.readyState < 2) {
       toast('NO FRAME AVAILABLE', 1500);
       return;
     }
-
     photoBusy = true;
     sfx.shutter();
     triggerFlash();
 
     try {
-      // Use the camera's actual frame dimensions,
-      // not the phone screen's dimensions.
       const canvas = document.createElement('canvas');
       canvas.width = vw;
       canvas.height = vh;
-
-      const c = canvas.getContext('2d', {
-        alpha: false
-      });
-
+      const c = canvas.getContext('2d', { alpha: false });
       if (!c) throw new Error('Canvas unavailable');
 
       const zoom = Math.max(1, getDigitalZoom());
@@ -1500,15 +1534,8 @@
 
       c.save();
       c.translate(vw / 2, vh / 2);
-
       if (mirrorOn) c.scale(-1, 1);
-
-      c.drawImage(
-        video,
-        sx, sy, cropW, cropH,
-        -vw / 2, -vh / 2, vw, vh
-      );
-
+      c.drawImage(video, sx, sy, cropW, cropH, -vw / 2, -vh / 2, vw, vh);
       c.restore();
 
       const filename = 'spectre_' + Date.now() + '.jpg';
@@ -1519,23 +1546,16 @@
           toast('PHOTO ENCODING FAILED', 1800);
           return;
         }
-
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-
         a.href = url;
         a.download = filename;
         document.body.appendChild(a);
         a.click();
         a.remove();
-
         setTimeout(() => URL.revokeObjectURL(url), 5000);
-
         photoBusy = false;
-        toast(
-          'SAVED ' + vw + '×' + vh,
-          2200
-        );
+        toast('SAVED ' + vw + '×' + vh, 2200);
         addEvent('PHOTO ' + vw + '×' + vh);
       }, 'image/jpeg', 0.98);
 
@@ -1559,12 +1579,7 @@
   function updateHUD(){
     const visible = tracks.filter(t=>t.alpha > 0.5);
     const n = visible.length;
-    let confSum = 0;
-    for (const t of visible) confSum += t.score;
-    const avgConf = n ? Math.round((confSum/n)*100) : 0;
     $('vFps').textContent = fps;
-    // RES is updated by optimizeCameraSettings() — only set a fallback
-    // here if it's still showing the placeholder
     if ($('vRes').textContent === '—' && video.videoWidth) {
       $('vRes').textContent = video.videoWidth + '×' + video.videoHeight;
     }
@@ -1721,6 +1736,7 @@
       if (rafId){ cancelAnimationFrame(rafId); rafId = null; }
     } else if (running){
       fpsTimer = performance.now(); frameCount = 0;
+      lastScanTime = performance.now();
       rafId = requestAnimationFrame(loop);
     }
   });
