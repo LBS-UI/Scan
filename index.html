@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
-<title>SPECTRE // Facial Recon</title>
+<title>SPECTRE // Facial Recon + Object Scanner</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -12,6 +12,7 @@
     --accent:#55e0ff; --accent-dim:rgba(85,224,255,.30);
     --red:#ff3b3b; --amber:#ffb545; --amber-dim:rgba(255,181,69,.35);
     --gold:#ffd700; --green:#00ff9c; --panel:rgba(4,16,22,.62);
+    --obj:#ffb545; --obj-bright:#ffd28a; --obj-glow:rgba(255,181,69,.45);
   }
   *{ margin:0; padding:0; box-sizing:border-box; }
   html, body{
@@ -90,7 +91,6 @@
   .hud-top .right{ text-align:right; }
   .brand{ font-size:11px; letter-spacing:.18em; color:#eaf9ff;
     text-shadow:0 0 12px rgba(85,224,255,.7); }
-  .brand .dim{ display:none; }
   .sub{ font-size:8px; opacity:.75; margin-top:2px;
     display:flex; align-items:center; gap:5px; }
   .hud-top .right .sub{ justify-content:flex-end; }
@@ -110,7 +110,7 @@
     text-shadow:0 0 12px rgba(85,224,255,.6); }
 
   .activity-panel{
-    position:absolute; top:58px; right:10px; width:140px;
+    position:absolute; top:58px; right:10px; width:150px;
     background:var(--panel); border:1px solid var(--accent-dim);
     padding:4px 6px;
     backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
@@ -130,7 +130,7 @@
     margin-bottom:3px; padding-bottom:3px;
     border-bottom:1px solid rgba(85,224,255,.12);
   }
-  .act-body{ max-height:60px; overflow:hidden;
+  .act-body{ max-height:74px; overflow:hidden;
     display:flex; flex-direction:column; gap:2px; }
   .act-empty{ font-size:7px; opacity:.35; letter-spacing:.1em; }
   .act-item{ display:flex; gap:6px; font-size:7px;
@@ -152,6 +152,7 @@
   .kv span{ opacity:.55; }
   .kv b{ font-weight:400; color:#c9f2ff; letter-spacing:.06em; }
   .kv b.obj{ color:#ffd28a; }
+  .kv b.warn{ color:#ff9a9a; }
 
   .thresh-row{
     margin-top:4px; padding-top:4px;
@@ -171,6 +172,12 @@
     width:10px; height:10px; border-radius:50%;
     background:#55e0ff; border:none;
     box-shadow:0 0 8px rgba(85,224,255,0.8);
+  }
+  input[type="range"].obj-slider::-webkit-slider-thumb{
+    background:#ffb545; box-shadow:0 0 8px rgba(255,181,69,0.9);
+  }
+  input[type="range"].obj-slider::-moz-range-thumb{
+    background:#ffb545; box-shadow:0 0 8px rgba(255,181,69,0.9);
   }
   .zoom-row{ display:flex; align-items:center; gap:4px; margin-top:3px; }
   .zoom-row input[type="range"]{ flex:1; }
@@ -216,6 +223,8 @@
     border-color: var(--amber); box-shadow: 0 0 14px rgba(255,181,69,.45);
   }
   .controls button.obj:disabled{ opacity:.35; }
+  .controls button.deep{ border-color: rgba(255,100,255,.45); color:#ffb3ff; }
+  .controls button.deep:active{ background: rgba(255,100,255,.22); }
   .controls button.cam{ border-color: rgba(150,255,200,.45); color:#c9ffe4; }
   .controls button.cam:active{ background: rgba(150,255,200,.22); }
 
@@ -259,7 +268,7 @@
   }
   #boot.hidden{ opacity:0; visibility:hidden; pointer-events:none; }
   .boot-box{
-    width: min(460px, 100%);
+    width: min(480px, 100%);
     border:1px solid var(--accent-dim);
     background: rgba(3,14,20,.75);
     padding:26px 22px; text-align:center;
@@ -309,7 +318,7 @@
 
   @media (max-width: 420px){
     .controls button{ padding:5px 6px; font-size:7px; }
-    .activity-panel{ width:120px; }
+    .activity-panel{ width:124px; }
     .clock{ font-size:12px; }
   }
 
@@ -340,18 +349,18 @@
     .dot{ width:5px; height:5px; }
 
     .activity-panel{
-      width:106px; top:42px; right:5px; padding:3px 5px;
+      width:112px; top:42px; right:5px; padding:3px 5px;
     }
     .activity-panel::before, .activity-panel::after{ width:5px; height:5px; }
     .act-head{ font-size:6px; letter-spacing:.1em;
       margin-bottom:2px; padding-bottom:2px; }
-    .act-body{ max-height:42px; gap:1px; }
+    .act-body{ max-height:52px; gap:1px; }
     .act-item{ font-size:6px; gap:4px; line-height:1.25; }
     .act-empty{ font-size:6px; }
 
     .hud-bottom{
       flex-direction: column; align-items: stretch;
-      bottom: 66px; padding: 0 5px; gap: 3px;
+      bottom: 74px; padding: 0 5px; gap: 3px;
     }
     .hud-bottom .panel{ width: 100%; padding: 3px 6px; }
     .hud-bottom .panel:first-child{
@@ -382,16 +391,16 @@
     }
 
     .disclaimer{ display: none; }
-    #toast{ bottom: 210px; padding: 6px 12px; font-size: 8px; }
-    #hud-hint{ bottom: 210px; font-size: 7px; padding: 3px 8px; }
+    #toast{ bottom: 220px; padding: 6px 12px; font-size: 8px; }
+    #hud-hint{ bottom: 220px; font-size: 7px; padding: 3px 8px; }
   }
 
   @media (orientation: portrait) and (max-height: 640px) {
     .activity-panel{ display: none; }
-    .hud-bottom{ bottom: 58px; }
+    .hud-bottom{ bottom: 66px; }
     .kv{ font-size: 6.5px; }
     .controls button{ font-size: 5.5px; padding: 4px 1px; }
-    #toast, #hud-hint{ bottom: 175px; }
+    #toast, #hud-hint{ bottom: 185px; }
   }
 
   @media (orientation: portrait) and (max-width: 360px) {
@@ -468,10 +477,15 @@
 
       <div class="panel right">
         <div class="kv"><span>DETECT</span><b id="vDetect">0ms</b></div>
+        <div class="kv"><span>OBJ DETECT</span><b id="vObjDetect" class="obj">0ms</b></div>
         <div class="kv"><span>STATUS</span><b id="vModel">IDLE</b></div>
-        <div class="kv"><span>THRESH</span><b id="vThresh">0.50</b></div>
+        <div class="kv"><span>FACE THR</span><b id="vThresh">0.50</b></div>
         <div class="thresh-row">
-          <input type="range" id="thresholdSlider" min="0.2" max="0.9" step="0.05" value="0.5" aria-label="Detection confidence threshold">
+          <input type="range" id="thresholdSlider" min="0.2" max="0.9" step="0.05" value="0.5" aria-label="Face detection confidence threshold">
+        </div>
+        <div class="kv" style="margin-top:4px;"><span>OBJ THR</span><b id="vObjThresh" class="obj">0.35</b></div>
+        <div class="thresh-row">
+          <input type="range" id="objThresholdSlider" class="obj-slider" min="0.15" max="0.80" step="0.05" value="0.35" aria-label="Object detection confidence threshold">
         </div>
         <div class="kv" style="margin-top:4px;"><span>ZOOM</span><b id="vZoom">1.0×</b></div>
         <div class="zoom-row">
@@ -490,6 +504,7 @@
       <button data-act="photo" class="photo" id="btnPhoto" disabled>◉ Photo</button>
       <button data-act="boxes" class="active">▦ Boxes</button>
       <button data-act="objects" class="obj" id="btnObjects">◈ Objects</button>
+      <button data-act="deep-scan" class="deep" id="btnDeepScan">◎ Deep Scan</button>
       <button data-act="mirror">⇄ Mirror</button>
       <button data-act="switch" id="btnSwitch" class="cam" disabled>↔ Front</button>
       <button data-act="sound" class="active">♪ Sound</button>
@@ -504,15 +519,15 @@
   <div id="boot">
     <div class="boot-box">
       <div class="boot-logo">SPECTRE</div>
-      <div class="boot-sub">FACIAL RECON // PHONE EDITION</div>
+      <div class="boot-sub">FACIAL RECON + OBJECT SCANNER</div>
       <div class="boot-lines">
         <div>▸ OPTICAL SENSOR <span class="ok" id="bootCam">STANDBY</span></div>
         <div>▸ FACE DETECTOR <span class="ok" id="bootModel">STANDBY</span></div>
-        <div>▸ OBJECT SCANNER <span class="ok" id="bootObj">ON DEMAND</span></div>
+        <div>▸ OBJECT SCANNER <span class="ok" id="bootObj">STANDBY</span></div>
       </div>
       <div id="bootStatus">READY TO INITIALIZE</div>
       <button id="startBtn">▶ Start Camera</button>
-      <p class="hint">Rear camera default · Switch front/back anytime · Works in portrait or landscape</p>
+      <p class="hint">EfficientDet-Lite2 · 80 COCO classes · Rear camera default · Switch front/back anytime</p>
       <div id="bootError"></div>
     </div>
   </div>
@@ -530,17 +545,21 @@
   const toastEl = $('toast'), camDot = $('camDot'), camStatus = $('camStatus');
   const modelStatus = $('modelStatus'), actBody = $('actBody');
   const btnStart = $('btnStart'), btnStop = $('btnStop'), btnPhoto = $('btnPhoto');
-  const btnSwitch = $('btnSwitch'), btnObjects = $('btnObjects');
+  const btnSwitch = $('btnSwitch'), btnObjects = $('btnObjects'), btnDeepScan = $('btnDeepScan');
   const zoomSlider = $('zoomSlider'), threshSlider = $('thresholdSlider');
+  const objThreshSlider = $('objThresholdSlider');
   const mirrorBtn = document.querySelector('[data-act="mirror"]');
 
   /* =========================================================
      MODEL RESOURCES
      ========================================================= */
-  const BUNDLE_URL       = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
-  const WASM_URL         = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
-  const FACE_MODEL_URL   = 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
-  const OBJECT_MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite';
+  const BUNDLE_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
+  const WASM_URL   = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
+  const FACE_MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
+
+  /* EfficientDet-Lite2 — 448x448, significantly higher accuracy than Lite0 */
+  const OBJECT_MODEL_URL_LITE2 = 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite2/float16/latest/efficientdet_lite2.tflite';
+  const OBJECT_MODEL_URL_LITE0 = 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite';
 
   /* =========================================================
      DEVICE TIER
@@ -551,12 +570,14 @@
   const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const LOW_POWER = cores <= 2 || memory <= 2 || prefersReducedMotion;
   if (LOW_POWER) document.body.classList.add('low-power');
+  const HIGH_END = cores >= 6 && memory >= 4 && !LOW_POWER;
 
   /* =========================================================
      PERFORMANCE TUNING
      ========================================================= */
   const DETECT_FPS      = LOW_POWER ? 5 : (isMobile ? 8 : 12);
-  const OBJECT_FPS      = LOW_POWER ? 2 : (isMobile ? 3 : 4);
+  const OBJECT_FPS      = LOW_POWER ? 3 : (isMobile ? 5 : 8);
+  const DEEP_SCAN_FPS   = LOW_POWER ? 4 : 6;
   const RENDER_FPS      = LOW_POWER ? 20 : 30;
   const DETECT_INTERVAL = 1000 / DETECT_FPS;
   const OBJECT_INTERVAL = 1000 / OBJECT_FPS;
@@ -567,9 +588,31 @@
   const CAM_HEIGHT_IDEAL = 1080;
   const CAM_FPS_IDEAL    = 30;
 
-  /* Motion detection cadence */
   const MOTION_INTERVAL = 100;
   const MOTION_W = 64, MOTION_H = 48;
+
+  /* =========================================================
+     OBJECT DETECTION — ENHANCED
+     ========================================================= */
+  const OBJECT_MAX_RESULTS = LOW_POWER ? 12 : -1;   // -1 = ALL results
+  const OBJECT_SCORE_THRESHOLD = 0.35;               // lower than before for more detections
+  const OBJECT_MIN_AREA_RATIO = 0.003;               // 0.3% of frame — filters noise
+  const OBJECT_DWELL_FRAMES = 2;                     // consecutive frames before showing
+  const OBJECT_MISS_TOLERANCE = 4;
+  const OBJECT_MOTION_GATE = 0.005;                  // much lower than 0.015
+
+  /* Label groups for filtering */
+  const LABEL_GROUPS = {
+    all: null, // no filter
+    common: ['person','bicycle','car','motorcycle','bus','truck','chair','laptop','book','cell phone','tv','dog','cat','bottle','cup','backpack','handbag','suitcase','umbrella','keyboard','mouse','remote','clock','vase','scissors','teddy bear','hair drier','toothbrush'],
+    electronics: ['laptop','cell phone','tv','keyboard','mouse','remote','microwave','oven','toaster','refrigerator','clock'],
+    people: ['person'],
+    animals: ['bird','cat','dog','horse','sheep','cow','elephant','bear','zebra','giraffe'],
+    food: ['bottle','wine glass','cup','fork','knife','spoon','bowl','banana','apple','sandwich','orange','broccoli','carrot','hot dog','pizza','donut','cake'],
+    furniture: ['chair','couch','potted plant','bed','dining table','toilet'],
+    vehicles: ['bicycle','car','motorcycle','airplane','bus','train','truck','boat'],
+    outdoor: ['traffic light','fire hydrant','stop sign','parking meter','bench','bird']
+  };
 
   /* =========================================================
      STATE
@@ -585,12 +628,16 @@
   let objectsOn=false, objectDetecting=false;
   let objectTracks=[], nextObjectId=1;
   let objectBusy=false, objectsCount=0;
+  let lastObjectDetectMs=0;
 
   let detectionBusy = false;
+  let objectDetectionBusy = false;   /* SEPARATE from face detection */
 
   let currentFacing='environment';
   let mirrorOn=false, boxesOn=true, soundOn=true;
   let currentThreshold=0.5;
+  let objectThreshold = OBJECT_SCORE_THRESHOLD;
+  let objectFilterGroup = 'all';
   let zoomLevel=1.0, zoomMin=1.0, zoomMax=3.0, zoomStep=0.1;
   let usingNativeZoom=false, videoTrack=null;
 
@@ -605,20 +652,25 @@
   let staticLayer=null;
   let sweepLayer=null;
 
-  /* ---- NEW: motion detection state ---- */
   let motionCanvas=null, motionCtx=null, motionPrev=null;
-  let motionLevel=0;                 // 0..1 smoothed
+  let motionLevel=0;
   let lastMotionUpdate=0;
-  let adaptDetectFps = DETECT_FPS;   // dynamic, based on motion
+  let adaptDetectFps = DETECT_FPS;
 
-  /* ---- NEW: visual shockwaves ---- */
   let shockwaves = [];
+
+  /* Deep scan state */
+  let deepScanActive=false, deepScanEnd=0, deepScanSavedThreshold=OBJECT_SCORE_THRESHOLD;
+  let deepScanTimer=null;
+
+  /* Object category color cache */
+  const CATEGORY_COLORS = {};
 
   const clamp = (v,a,b) => Math.min(b, Math.max(a,v));
   const pad2 = n => String(n).padStart(2,'0');
 
   /* =========================================================
-     AUDIO — base tone generator
+     AUDIO
      ========================================================= */
   let audioCtx = null;
   function ensureAudio(){
@@ -646,21 +698,13 @@
     } catch(e){}
   }
 
-  /* =========================================================
-     SCANNER AUDIO
-     ========================================================= */
   let scannerAudio = null;
   let scannerSoundEnabled = true;
 
   function initScannerAudio() {
-    if (!scannerAudio) {
-      scannerAudio = new (window.AudioContext || window.webkitAudioContext)();
-    }
-    if (scannerAudio.state === "suspended") {
-      scannerAudio.resume();
-    }
+    if (!scannerAudio) scannerAudio = new (window.AudioContext || window.webkitAudioContext)();
+    if (scannerAudio.state === "suspended") scannerAudio.resume();
   }
-
   function playScannerBeep(frequency = 880, duration = 0.09, volume = 0.045) {
     if (!scannerSoundEnabled) return;
     initScannerAudio();
@@ -671,35 +715,33 @@
     oscillator.frequency.setValueAtTime(frequency, ctxA.currentTime);
     gain.gain.setValueAtTime(volume, ctxA.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, ctxA.currentTime + duration);
-    oscillator.connect(gain);
-    gain.connect(ctxA.destination);
+    oscillator.connect(gain); gain.connect(ctxA.destination);
     oscillator.start();
     oscillator.stop(ctxA.currentTime + duration);
   }
-
   function playScannerStartup() {
     playScannerBeep(440, 0.12);
     setTimeout(() => playScannerBeep(660, 0.12), 130);
     setTimeout(() => playScannerBeep(990, 0.18), 270);
   }
-
   function playFaceDetected() {
     playScannerBeep(1050, 0.07);
     setTimeout(() => playScannerBeep(1450, 0.10), 90);
   }
-
+  function playObjectDetected() {
+    playScannerBeep(780, 0.06, 0.035);
+    setTimeout(() => playScannerBeep(1040, 0.09, 0.035), 70);
+  }
   function playPhotoCapture() {
     playScannerBeep(1250, 0.045, 0.035);
     setTimeout(() => playScannerBeep(850, 0.08, 0.035), 65);
   }
 
-  /* =========================================================
-     SFX — dispatches to scanner audio where mapped
-     ========================================================= */
   const sfx = {
     start(){ if (!soundOn) return; initScannerAudio(); playScannerStartup(); },
     stop(){ tone(659,0.09,0.028,'sine',0); tone(523,0.09,0.028,'sine',0.09); tone(392,0.16,0.028,'sine',0.18); },
     face(){ if (!soundOn) return; initScannerAudio(); playFaceDetected(); },
+    object(){ if (!soundOn) return; initScannerAudio(); playObjectDetected(); },
     lost(){ tone(880,0.05,0.026,'sine',0); tone(587,0.10,0.026,'sine',0.06); },
     lock(){ tone(1047,0.06,0.032,'sine',0); tone(1319,0.06,0.032,'sine',0.07); tone(1568,0.14,0.032,'sine',0.14); },
     cameraSwitch(){ tone(1400,0.030,0.026,'square',0); tone(1800,0.025,0.024,'square',0.04); tone(900,0.060,0.020,'sine',0.075); },
@@ -709,11 +751,12 @@
     reset(){ tone(1318,0.05,0.022,'sine',0); tone(1760,0.07,0.022,'sine',0.055); },
     error(){ tone(220,0.15,0.028,'square',0); tone(165,0.20,0.028,'square',0.15); },
     shutter(){ if (!soundOn) return; initScannerAudio(); playPhotoCapture(); },
-    zoomStep(){ tone(1200,0.020,0.018,'sine'); }
+    zoomStep(){ tone(1200,0.020,0.018,'sine'); },
+    deepScan(){ tone(660,0.07,0.028,'sine',0); tone(880,0.07,0.028,'sine',0.08); tone(1100,0.12,0.028,'sine',0.16); }
   };
 
   /* =========================================================
-     TOAST
+     TOAST / ACTIVITY LOG / STATUS
      ========================================================= */
   let toastTimer = null;
   function toast(msg, ms, kind){
@@ -723,15 +766,11 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(()=>toastEl.classList.remove('show'), ms||2400);
   }
-
-  /* =========================================================
-     ACTIVITY LOG
-     ========================================================= */
   function addEvent(text, isObj){
     const d = new Date();
     const t = pad2(d.getHours())+':'+pad2(d.getMinutes())+':'+pad2(d.getSeconds());
     events.unshift({time:t, text, isObj});
-    if (events.length > 4) events.pop();
+    if (events.length > 5) events.pop();
     renderEvents();
   }
   function renderEvents(){
@@ -743,10 +782,6 @@
       '<div class="act-item"><span class="act-time">'+e.time+'</span><span class="act-text'+(e.isObj?' obj':'')+'">'+e.text+'</span></div>'
     ).join('');
   }
-
-  /* =========================================================
-     STATUS
-     ========================================================= */
   function setCamStatus(state, text){
     camDot.classList.remove('active','stopped');
     if (state==='active') camDot.classList.add('active');
@@ -754,7 +789,6 @@
     camStatus.textContent = text;
   }
   function setModelStatus(text){ modelStatus.textContent = 'MODEL: ' + text; }
-
   function updateSwitchButton(){
     if (!btnSwitch) return;
     btnSwitch.textContent = currentFacing === 'environment' ? '↔ Front' : '↔ Back';
@@ -782,7 +816,7 @@
   }
 
   /* =========================================================
-     RESIZE
+     RESIZE / LAYERS
      ========================================================= */
   function resize(){
     const r = stage.getBoundingClientRect();
@@ -800,27 +834,16 @@
   let resizeTimer=null;
   function scheduleResize(){ clearTimeout(resizeTimer); resizeTimer=setTimeout(resize,120); }
   window.addEventListener('resize', scheduleResize);
-
   window.addEventListener('orientationchange', () => {
-    setTimeout(() => {
-      resize();
-      if (video.readyState >= 2 && video.paused) {
-        video.play().catch(()=>{});
-      }
-    }, 300);
+    setTimeout(() => { resize(); if (video.readyState >= 2 && video.paused) video.play().catch(()=>{}); }, 300);
   });
 
-  /* =========================================================
-     PRE-RENDERED LAYERS
-     ========================================================= */
   function rebuildStaticLayer(){
     if (!W || !H) return;
     staticLayer = document.createElement('canvas');
-    staticLayer.width = overlay.width;
-    staticLayer.height = overlay.height;
+    staticLayer.width = overlay.width; staticLayer.height = overlay.height;
     const s = staticLayer.getContext('2d');
     s.setTransform(DPR, 0, 0, DPR, 0, 0);
-
     if (!LOW_POWER){
       s.strokeStyle = 'rgba(85,224,255,0.055)';
       s.lineWidth = 1;
@@ -830,9 +853,7 @@
       for (let y=0;y<=H;y+=step){ s.moveTo(0,y+0.5); s.lineTo(W,y+0.5); }
       s.stroke();
     }
-
     drawBrackets(s, 16, 16, W-32, H-32, 28, 'rgba(85,224,255,0.5)', 1.5, null);
-
     if (!LOW_POWER){
       s.strokeStyle = 'rgba(85,224,255,0.25)';
       s.lineWidth = 1;
@@ -854,83 +875,56 @@
     sweepLayer.height = Math.round(153 * DPR);
     const s = sweepLayer.getContext('2d');
     s.setTransform(DPR, 0, 0, DPR, 0, 0);
-
     if (LOW_POWER){
-      s.fillStyle = 'rgba(85,224,255,0.10)';
-      s.fillRect(0, 0, W, 60);
-      s.fillStyle = 'rgba(85,224,255,0.22)';
-      s.fillRect(0, 60, W, 90);
-      s.fillStyle = 'rgba(85,224,255,0.40)';
-      s.fillRect(0, 148, W, 5);
+      s.fillStyle = 'rgba(85,224,255,0.10)'; s.fillRect(0, 0, W, 60);
+      s.fillStyle = 'rgba(85,224,255,0.22)'; s.fillRect(0, 60, W, 90);
+      s.fillStyle = 'rgba(85,224,255,0.40)'; s.fillRect(0, 148, W, 5);
     } else {
       const grad = s.createLinearGradient(0, 0, 0, 153);
       grad.addColorStop(0,    'rgba(85,224,255,0)');
       grad.addColorStop(0.72, 'rgba(85,224,255,0.05)');
       grad.addColorStop(0.95, 'rgba(85,224,255,0.20)');
       grad.addColorStop(1,    'rgba(85,224,255,0.40)');
-      s.fillStyle = grad;
-      s.fillRect(0, 0, W, 153);
+      s.fillStyle = grad; s.fillRect(0, 0, W, 153);
     }
   }
 
   /* =========================================================
-     MOTION DETECTION — tiny frame differencing
-     =========================================================
-     Draws the current frame to a 64x48 canvas, converts to
-     luminance, and compares to the previous frame. Counts how
-     many pixels changed by more than a threshold. Produces
-     motionLevel 0..1 (smoothed) that gates detection rate
-     and enables/disables object detection.
+     MOTION DETECTION
      ========================================================= */
   function initMotion(){
     if (motionCanvas) return;
     motionCanvas = document.createElement('canvas');
-    motionCanvas.width = MOTION_W;
-    motionCanvas.height = MOTION_H;
+    motionCanvas.width = MOTION_W; motionCanvas.height = MOTION_H;
     motionCtx = motionCanvas.getContext('2d', { willReadFrequently: true });
     motionPrev = null;
   }
-
   function updateMotion(){
     if (!motionCtx || video.readyState < 2 || !video.videoWidth) return;
-
     motionCtx.drawImage(video, 0, 0, MOTION_W, MOTION_H);
     let data;
-    try {
-      data = motionCtx.getImageData(0, 0, MOTION_W, MOTION_H).data;
-    } catch(e){ return; }
-
+    try { data = motionCtx.getImageData(0, 0, MOTION_W, MOTION_H).data; } catch(e){ return; }
     const curr = new Uint8Array(MOTION_W * MOTION_H);
     for (let i = 0, j = 0; i < data.length; i += 4, j++){
       curr[j] = (data[i]*299 + data[i+1]*587 + data[i+2]*114) / 1000;
     }
-
     if (motionPrev){
       let diff = 0;
       for (let i = 0; i < curr.length; i++){
         if (Math.abs(curr[i] - motionPrev[i]) > 20) diff++;
       }
-      const raw = diff / curr.length;   // 0..1
-      // Smooth
-      motionLevel = motionLevel * 0.5 + raw * 0.5;
+      motionLevel = motionLevel * 0.5 + (diff / curr.length) * 0.5;
     }
     motionPrev = curr;
   }
 
   /* =========================================================
-     SHOCKWAVE — visual ring on new detection
+     SHOCKWAVES
      ========================================================= */
   function spawnShockwave(vx, vy, vw, vh, color){
-    shockwaves.push({
-      x: vx, y: vy, w: vw, h: vh,
-      color: color,
-      startTime: performance.now(),
-      duration: 700
-    });
-    // Cap to prevent unbounded growth
-    if (shockwaves.length > 8) shockwaves.shift();
+    shockwaves.push({ x:vx, y:vy, w:vw, h:vh, color:color, startTime:performance.now(), duration:700 });
+    if (shockwaves.length > 10) shockwaves.shift();
   }
-
   function drawShockwaves(){
     if (!shockwaves.length) return;
     const now = performance.now();
@@ -938,35 +932,27 @@
       const sw = shockwaves[i];
       const t = (now - sw.startTime) / sw.duration;
       if (t >= 1) { shockwaves.splice(i, 1); continue; }
-
       const c1 = videoToCanvas(sw.x, sw.y);
       const c2 = videoToCanvas(sw.x + sw.w, sw.y + sw.h);
       const bx = Math.min(c1.x, c2.x), by = Math.min(c1.y, c2.y);
       const bw = Math.abs(c2.x - c1.x), bh = Math.abs(c2.y - c1.y);
-
-      const ease = 1 - Math.pow(1 - t, 3);   // ease-out
+      const ease = 1 - Math.pow(1 - t, 3);
       const expand = 1 + ease * 0.9;
       const alpha = (1 - t) * 0.75;
-
       const cx = bx + bw / 2, cy = by + bh / 2;
       const rw = (bw * expand) / 2, rh = (bh * expand) / 2;
-
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.strokeStyle = sw.color;
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = sw.color; ctx.lineWidth = 2;
       ctx.strokeRect(cx - rw, cy - rh, rw * 2, rh * 2);
-      // Second inner ring for depth
-      ctx.globalAlpha = alpha * 0.5;
-      ctx.lineWidth = 1;
-      const rw2 = rw * 0.85, rh2 = rh * 0.85;
-      ctx.strokeRect(cx - rw2, cy - rh2, rw2 * 2, rh2 * 2);
+      ctx.globalAlpha = alpha * 0.5; ctx.lineWidth = 1;
+      ctx.strokeRect(cx - rw*0.85, cy - rh*0.85, rw*1.7, rh*1.7);
       ctx.restore();
     }
   }
 
   /* =========================================================
-     VIDEO READY HELPER
+     VIDEO READY
      ========================================================= */
   async function waitForVideoReady(v){
     if (v.videoWidth) return;
@@ -1004,21 +990,33 @@
     modelLoaded=true; modelError=null; setModelStatus('READY'); bootModel.textContent='READY';
   }
 
+  /* =========================================================
+     OBJECT MODEL — ENHANCED
+     =========================================================
+     Uses EfficientDet-Lite2 (448x448) for higher accuracy and
+     more reliable detection of smaller / less obvious objects.
+     Falls back to Lite0 on low-power devices.
+     ========================================================= */
   async function loadObjectModel(){
     if (objectModelLoaded || objectModelLoading) return;
     objectModelLoading = true;
     bootObj.textContent = 'LOADING…';
+    const modelUrl = LOW_POWER ? OBJECT_MODEL_URL_LITE0 : OBJECT_MODEL_URL_LITE2;
+    const modelName = LOW_POWER ? 'Lite0' : 'Lite2';
+    console.info('[SPECTRE] Loading object model: EfficientDet-' + modelName);
+
     let mod;
     try { mod = await import(BUNDLE_URL); }
     catch(e){ toast('OBJECT AI FAILED TO LOAD', 2500, 'obj'); objectModelLoading=false; throw e; }
     let fileset;
     try { fileset = await mod.FilesetResolver.forVisionTasks(WASM_URL); }
     catch(e){ toast('OBJECT WASM FAILED', 2500, 'obj'); objectModelLoading=false; throw e; }
+
     const options = {
-      baseOptions:{ modelAssetPath:OBJECT_MODEL_URL, delegate:'GPU' },
+      baseOptions:{ modelAssetPath:modelUrl, delegate:'GPU' },
       runningMode:'VIDEO',
-      scoreThreshold: 0.45,
-      maxResults: 8
+      scoreThreshold: OBJECT_SCORE_THRESHOLD,  // low threshold — we filter per-detection
+      maxResults: OBJECT_MAX_RESULTS           // -1 on capable devices = ALL results
     };
     try { objectDetector = await mod.ObjectDetector.createFromOptions(fileset, options); }
     catch(gpuErr){
@@ -1027,8 +1025,9 @@
     }
     objectModelLoaded = true;
     objectModelLoading = false;
-    bootObj.textContent = 'READY';
-    toast('OBJECT SCANNER READY', 2000, 'obj');
+    bootObj.textContent = 'READY (' + modelName + ')';
+    toast('OBJECT SCANNER READY — ' + modelName, 2200, 'obj');
+    addEvent('OBJ MODEL ' + modelName, true);
   }
 
   /* =========================================================
@@ -1079,17 +1078,12 @@
       height: { ideal: CAM_HEIGHT_IDEAL },
       frameRate: { ideal: CAM_FPS_IDEAL }
     };
-    if (facing){
-      videoConstraints.facingMode = exact ? { exact: facing } : { ideal: facing };
-    }
+    if (facing) videoConstraints.facingMode = exact ? { exact: facing } : { ideal: facing };
     return { video: videoConstraints, audio: false };
   }
   async function tryGetStream(facing){
-    try {
-      return await navigator.mediaDevices.getUserMedia(makeConstraints(facing, true));
-    } catch(exactErr){
-      return await navigator.mediaDevices.getUserMedia(makeConstraints(facing, false));
-    }
+    try { return await navigator.mediaDevices.getUserMedia(makeConstraints(facing, true)); }
+    catch(exactErr){ return await navigator.mediaDevices.getUserMedia(makeConstraints(facing, false)); }
   }
   async function openCameraByFacing(facing){
     const s = await tryGetStream(facing);
@@ -1100,9 +1094,6 @@
     updateSwitchButton();
   }
 
-  /* =========================================================
-     OPTIMIZE CAMERA SETTINGS
-     ========================================================= */
   async function optimizeCameraSettings() {
     if (!stream) return;
     const track = stream.getVideoTracks()[0];
@@ -1115,9 +1106,7 @@
       if (caps.exposureMode?.includes('continuous')) advanced.push({ exposureMode: 'continuous' });
       if (caps.whiteBalanceMode?.includes('continuous')) advanced.push({ whiteBalanceMode: 'continuous' });
       if (advanced.length) await track.applyConstraints({ advanced });
-    } catch (err) {
-      console.warn('[SPECTRE] Optional camera settings unavailable:', err);
-    }
+    } catch (err) { console.warn('[SPECTRE] Optional camera settings unavailable:', err); }
     const settings = track.getSettings();
     console.info('[SPECTRE] Actual camera settings:', {
       width: settings.width, height: settings.height,
@@ -1125,135 +1114,85 @@
       focusMode: settings.focusMode, zoom: settings.zoom
     });
     $('vRes').textContent =
-      settings.width && settings.height
-        ? `${settings.width}×${settings.height}`
-        : 'Unknown';
+      settings.width && settings.height ? `${settings.width}×${settings.height}` : 'Unknown';
   }
 
   /* =========================================================
-     START CAMERA
+     START / SWITCH / STOP CAMERA
      ========================================================= */
   async function startCamera(){
     if (stream) return;
     setCamStatus('amber','REQUESTING PERMISSION…');
     bootCam.textContent='REQUESTING…';
-
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
       throw new Error('getUserMedia unavailable. Use HTTPS or localhost.');
     }
-
     let result = null;
-    try {
-      result = await openCameraByFacing('environment');
-    } catch(e1) {
-      try {
-        result = await openCameraByFacing('user');
-      } catch(e2) {
+    try { result = await openCameraByFacing('environment'); }
+    catch(e1) {
+      try { result = await openCameraByFacing('user'); }
+      catch(e2) {
         const name = (e2 && e2.name) || 'Error';
-        if (name==='NotAllowedError' || name==='PermissionDeniedError')
-          throw new Error('Camera permission denied.');
-        if (name==='NotFoundError' || name==='DevicesNotFoundError')
-          throw new Error('No camera device found.');
-        if (name==='NotReadableError')
-          throw new Error('Camera busy — another app may be using it.');
+        if (name==='NotAllowedError' || name==='PermissionDeniedError') throw new Error('Camera permission denied.');
+        if (name==='NotFoundError' || name==='DevicesNotFoundError') throw new Error('No camera device found.');
+        if (name==='NotReadableError') throw new Error('Camera busy — another app may be using it.');
         throw new Error('Camera access failed: ' + name);
       }
     }
-
     stream = result.stream;
     currentFacing = result.facing;
     video.srcObject = stream;
     try { await video.play(); } catch(e){}
     await waitForVideoReady(video);
     await optimizeCameraSettings();
-
     mirrorOn = (currentFacing === 'user');
     mirrorBtn.classList.toggle('active', mirrorOn);
     updateCameraHUD();
-
     resize();
     await setupZoom();
     applyVideoTransform();
-
     setCamStatus('active','CAMERA ACTIVE');
     bootCam.textContent='ACTIVE';
   }
 
-  /* =========================================================
-     SWITCH CAMERA
-     ========================================================= */
   async function switchCamera(){
     if (!stream || switchingCamera) return;
     switchingCamera = true;
     if (btnSwitch) btnSwitch.disabled = true;
-
     const oldFacing = currentFacing;
     const newFacing = oldFacing === 'environment' ? 'user' : 'environment';
-
     toast('SWITCHING CAMERA…', 900);
-
-    let newStream = null;
-    let stoppedOld = false;
-
-    try {
-      newStream = await tryGetStream(newFacing);
-    } catch(e1){
+    let newStream = null, stoppedOld = false;
+    try { newStream = await tryGetStream(newFacing); }
+    catch(e1){
       try {
-        stream.getTracks().forEach(t=>t.stop());
-        stream = null;
-        stoppedOld = true;
+        stream.getTracks().forEach(t=>t.stop()); stream = null; stoppedOld = true;
         newStream = await tryGetStream(newFacing);
       } catch(e2){
         try {
           stream = await tryGetStream(oldFacing);
-          video.srcObject = stream;
-          try { await video.play(); } catch(e){}
-          await waitForVideoReady(video);
-          await optimizeCameraSettings();
-        } catch(e3){
-          setCamStatus('amber','CAMERA ERROR');
-        }
-        toast('CANNOT SWITCH CAMERA', 2200);
-        sfx.error();
-        switchingCamera = false;
-        if (btnSwitch) btnSwitch.disabled = false;
-        return;
+          video.srcObject = stream; try { await video.play(); } catch(e){}
+          await waitForVideoReady(video); await optimizeCameraSettings();
+        } catch(e3){ setCamStatus('amber','CAMERA ERROR'); }
+        toast('CANNOT SWITCH CAMERA', 2200); sfx.error();
+        switchingCamera = false; if (btnSwitch) btnSwitch.disabled = false; return;
       }
     }
-
-    if (!stoppedOld && stream) {
-      stream.getTracks().forEach(t=>t.stop());
-    }
-    stream = newStream;
-    currentFacing = newFacing;
-    video.srcObject = stream;
-    try { await video.play(); } catch(e){}
-    await waitForVideoReady(video);
-    await optimizeCameraSettings();
-
+    if (!stoppedOld && stream) stream.getTracks().forEach(t=>t.stop());
+    stream = newStream; currentFacing = newFacing;
+    video.srcObject = stream; try { await video.play(); } catch(e){}
+    await waitForVideoReady(video); await optimizeCameraSettings();
     mirrorOn = (currentFacing === 'user');
     mirrorBtn.classList.toggle('active', mirrorOn);
-
-    tracks = []; objectTracks = [];
-    shockwaves = [];
+    tracks = []; objectTracks = []; shockwaves = [];
     zoomLevel = 1; usingNativeZoom = false; videoTrack = null;
-
-    resize();
-    await setupZoom();
-    applyVideoTransform();
-    updateCameraHUD();
-
+    resize(); await setupZoom(); applyVideoTransform(); updateCameraHUD();
     sfx.cameraSwitch();
     toast('CAMERA: ' + (currentFacing === 'environment' ? 'BACK' : 'FRONT'), 1500);
     addEvent('CAM → ' + (currentFacing === 'environment' ? 'BACK' : 'FRONT'));
-
-    switchingCamera = false;
-    if (btnSwitch) btnSwitch.disabled = false;
+    switchingCamera = false; if (btnSwitch) btnSwitch.disabled = false;
   }
 
-  /* =========================================================
-     STOP CAMERA
-     ========================================================= */
   function stopCamera(){
     running = false;
     if (rafId){ cancelAnimationFrame(rafId); rafId = null; }
@@ -1265,20 +1204,20 @@
     shockwaves = [];
     objectsOn = false; objectsCount = 0;
     motionLevel = 0; motionPrev = null;
+    deepScanActive = false;
     if (btnObjects) btnObjects.classList.remove('active');
+    if (btnDeepScan) btnDeepScan.classList.remove('active');
     ctx.clearRect(0,0,overlay.width,overlay.height);
     setCamStatus('stopped','CAMERA STOPPED');
     bootCam.textContent='STOPPED';
     btnStart.disabled=false; btnStop.disabled=true; btnPhoto.disabled=true;
     if (btnSwitch) btnSwitch.disabled = true;
     $('vFaces').textContent='0'; $('vObjects').textContent='0';
-    $('vDetect').textContent='0ms'; $('vRes').textContent='—';
+    $('vDetect').textContent='0ms'; $('vObjDetect').textContent='0ms'; $('vRes').textContent='—';
     $('vFps').textContent='0';
     $('vModel').textContent = modelLoaded ? 'READY' : 'IDLE';
     updateZoomUI(); applyVideoTransform();
-    addEvent('STOPPED');
-    sfx.stop();
-    toast('CAMERA STOPPED', 1500);
+    addEvent('STOPPED'); sfx.stop(); toast('CAMERA STOPPED', 1500);
   }
 
   /* =========================================================
@@ -1296,9 +1235,7 @@
       document.body.classList.add('online');
       btnStart.disabled=true; btnStop.disabled=false; btnPhoto.disabled=false;
       if (btnSwitch) btnSwitch.disabled=false;
-      ensureAudio();
-      initScannerAudio();
-      sfx.start();
+      ensureAudio(); initScannerAudio(); sfx.start();
       addEvent('ACTIVE — ' + (currentFacing==='environment'?'BACK':'FRONT'));
       startDetection();
     } catch(err){
@@ -1309,10 +1246,8 @@
       sfx.error();
       const msg = (err && err.message) ? err.message : 'Init failed.';
       if (fromBoot){
-        bootError.textContent = '⚠ ' + msg;
-        bootError.classList.add('show');
-        bootStatus.textContent = 'INIT FAILED';
-        bootCam.textContent = 'ERROR';
+        bootError.textContent = '⚠ ' + msg; bootError.classList.add('show');
+        bootStatus.textContent = 'INIT FAILED'; bootCam.textContent = 'ERROR';
         bootModel.textContent = modelLoaded ? 'READY' : 'ERROR';
         startBtn.disabled=false; startBtn.textContent='▶ Retry';
       } else {
@@ -1324,20 +1259,20 @@
   }
 
   /* =========================================================
-     MAIN LOOP
+     MAIN LOOP — DUAL PIPELINE
      =========================================================
-     NEW: motion detection every MOTION_INTERVAL (100ms)
-     NEW: adaptive detection rate based on motionLevel
-     NEW: motion-gated object detection
+     Face detection and object detection now run on
+     independent schedules with separate busy flags.
+     Object detection is gated by a much lower motion
+     threshold and runs at a higher cadence.
      ========================================================= */
   function startDetection(){
     running = true;
     lastVideoTime = -1; lastDetectTime = 0;
     lastObjectVideoTime = -1; lastObjectDetectTime = 0;
     fpsTimer = performance.now(); frameCount = 0;
-    lastScanTime = performance.now();
-    lastMotionUpdate = 0;
-    detectionBusy = false;
+    lastScanTime = performance.now(); lastMotionUpdate = 0;
+    detectionBusy = false; objectDetectionBusy = false;
     if (rafId) cancelAnimationFrame(rafId);
     rafId = requestAnimationFrame(loop);
   }
@@ -1354,47 +1289,45 @@
       frameCount = 0; fpsTimer = now;
     }
 
-    /* ---- MOTION DETECTION (every 100ms) ---- */
+    /* ---- MOTION ---- */
     if (now - lastMotionUpdate >= MOTION_INTERVAL){
       if (!motionCanvas) initMotion();
       updateMotion();
       lastMotionUpdate = now;
-
-      /* ---- ADAPTIVE DETECTION RATE ---- */
-      if (motionLevel < 0.01){
-        adaptDetectFps = Math.max(4, DETECT_FPS * 0.5);
-      } else if (motionLevel > 0.15){
-        adaptDetectFps = Math.min(15, DETECT_FPS * 1.4);
-      } else {
-        adaptDetectFps = DETECT_FPS;
-      }
+      if (motionLevel < 0.01) adaptDetectFps = Math.max(4, DETECT_FPS * 0.5);
+      else if (motionLevel > 0.15) adaptDetectFps = Math.min(15, DETECT_FPS * 1.4);
+      else adaptDetectFps = DETECT_FPS;
     }
 
     const dynamicDetectInterval = 1000 / adaptDetectFps;
 
-    /* ---- DETECTION (serialized) ---- */
-    if (!detectionBusy) {
-      const needFace = detector
-        && video.currentTime !== lastVideoTime
-        && (now - lastDetectTime) >= dynamicDetectInterval;
+    /* ---- FACE DETECTION ---- */
+    if (!detectionBusy && detector && video.currentTime !== lastVideoTime && (now - lastDetectTime) >= dynamicDetectInterval) {
+      detectionBusy = true;
+      lastVideoTime = video.currentTime;
+      lastDetectTime = now;
+      runFaceDetection();
+    }
 
-      // Object detection: gated by motion + standard interval
-      const needObj = objectsOn && objectDetector
-        && motionLevel > 0.015
+    /* ---- OBJECT DETECTION — INDEPENDENT PIPELINE ---- */
+    const objMotionOK = deepScanActive || motionLevel > OBJECT_MOTION_GATE;
+    const objInterval = deepScanActive ? (1000 / DEEP_SCAN_FPS) : OBJECT_INTERVAL;
+    if (!objectDetectionBusy && objectsOn && objectDetector
+        && objMotionOK
         && video.currentTime !== lastObjectVideoTime
-        && (now - lastObjectDetectTime) >= OBJECT_INTERVAL;
+        && (now - lastObjectDetectTime) >= objInterval) {
+      objectDetectionBusy = true;
+      lastObjectVideoTime = video.currentTime;
+      lastObjectDetectTime = now;
+      runObjectDetection();
+    }
 
-      if (needFace) {
-        detectionBusy = true;
-        lastVideoTime = video.currentTime;
-        lastDetectTime = now;
-        runFaceDetection();
-      } else if (needObj) {
-        detectionBusy = true;
-        lastObjectVideoTime = video.currentTime;
-        lastObjectDetectTime = now;
-        runObjectDetection();
-      }
+    /* ---- DEEP SCAN EXPIRY ---- */
+    if (deepScanActive && now > deepScanEnd){
+      deepScanActive = false;
+      objectThreshold = deepScanSavedThreshold;
+      if (btnDeepScan) btnDeepScan.classList.remove('active');
+      toast('DEEP SCAN COMPLETE', 1600, 'obj');
     }
 
     updateTracks();
@@ -1402,10 +1335,8 @@
 
     if (now - lastRenderTime >= RENDER_INTERVAL) {
       lastRenderTime = now;
-      const dt = now - lastScanTime;
-      lastScanTime = now;
-      scanPos += dt / 8000;
-      if (scanPos > 1) scanPos -= 1;
+      const dt = now - lastScanTime; lastScanTime = now;
+      scanPos += dt / 8000; if (scanPos > 1) scanPos -= 1;
       render();
     }
 
@@ -1413,7 +1344,9 @@
     if (now - lastHud > hudInterval){ lastHud = now; updateHUD(); }
   }
 
-  /* ---------- Face detection ---------- */
+  /* =========================================================
+     FACE DETECTION
+     ========================================================= */
   function runFaceDetection(){
     if (detecting || !detector) { detectionBusy = false; return; }
     detecting = true;
@@ -1425,32 +1358,26 @@
       result.then(r=>{
         lastDetectMs = performance.now() - t0;
         processDetections((r && r.detections) || []);
-        detecting = false;
-        detectionBusy = false;
+        detecting = false; detectionBusy = false;
       }).catch(()=>{ detecting = false; detectionBusy = false; });
     } else {
       lastDetectMs = performance.now() - t0;
       processDetections((result && result.detections) || []);
-      detecting = false;
-      detectionBusy = false;
+      detecting = false; detectionBusy = false;
     }
   }
 
-  /* ---------- Face track matching + velocity update ---------- */
   function processDetections(detections){
     const now = performance.now();
     let enters = 0;
     for (const t of tracks) t.matched = false;
-
     for (const det of detections){
       const box = det.boundingBox;
       if (!box) continue;
       const score = (det.categories && det.categories[0] && typeof det.categories[0].score === 'number')
         ? det.categories[0].score : 0;
       if (score < currentThreshold) continue;
-
       const dcx = box.originX + box.width/2, dcy = box.originY + box.height/2;
-
       let best = null, bestDist = Infinity;
       for (const t of tracks){
         if (t.matched) continue;
@@ -1459,30 +1386,20 @@
         if (dist < bestDist){ bestDist = dist; best = t; }
       }
       const limit = Math.max(box.width, box.height) * 0.9;
-
       if (best && bestDist < limit){
         best.matched = true; best.missed = 0;
-
-        /* ---- VELOCITY UPDATE ---- */
         const dt = now - (best.lastDetectTime || now);
         if (dt > 0 && best.lastDetectX !== undefined){
           const newVx = (box.originX - best.lastDetectX) / dt;
           const newVy = (box.originY - best.lastDetectY) / dt;
           best.velX = best.velX * 0.5 + newVx * 0.5;
           best.velY = best.velY * 0.5 + newVy * 0.5;
-          // Cap velocity to prevent runaway prediction
           const maxV = Math.max(best.box.width, best.box.height) * 0.02;
           const speed = Math.hypot(best.velX, best.velY);
-          if (speed > maxV){
-            best.velX = best.velX / speed * maxV;
-            best.velY = best.velY / speed * maxV;
-          }
+          if (speed > maxV){ best.velX = best.velX/speed*maxV; best.velY = best.velY/speed*maxV; }
         }
-        best.lastDetectX = box.originX;
-        best.lastDetectY = box.originY;
+        best.lastDetectX = box.originX; best.lastDetectY = box.originY;
         best.lastDetectTime = now;
-
-        /* ---- SMOOTHING ---- */
         const k = 0.45;
         best.box.x += (box.originX - best.box.x)*k;
         best.box.y += (box.originY - best.box.y)*k;
@@ -1490,7 +1407,6 @@
         best.box.height += (box.height - best.box.height)*k;
         best.score += (score - best.score)*0.3;
       } else {
-        /* ---- NEW TRACK ---- */
         tracks.push({
           id: nextTrackId++,
           box: { x:box.originX, y:box.originY, width:box.width, height:box.height },
@@ -1501,11 +1417,9 @@
           lastDetectTime: now
         });
         enters++;
-        /* ---- SHOCKWAVE ON NEW FACE ---- */
         spawnShockwave(box.originX, box.originY, box.width, box.height, 'rgba(85,224,255,0.85)');
       }
     }
-
     if (enters > 0){
       addEvent('FACE' + (enters>1?'S':'') + ' ×' + enters + ' — ' + tracks.length + ' ACTIVE');
       sfx.face();
@@ -1516,24 +1430,15 @@
     const now = performance.now();
     let leaves = 0;
     for (const t of tracks){
-      if (!t.matched){
-        t.missed++;
-        if (t.missed > 3) t.alpha = Math.max(0, t.alpha - 0.15);
-      } else {
-        t.alpha = Math.min(1, t.alpha + 0.25);
-      }
+      if (!t.matched){ t.missed++; if (t.missed > 3) t.alpha = Math.max(0, t.alpha - 0.15); }
+      else t.alpha = Math.min(1, t.alpha + 0.25);
       if (t.score > 0.7){
         if (t.lockCandidateAt === null) t.lockCandidateAt = now;
         if (!t.locked && now - t.lockCandidateAt > 900){
-          t.locked = true;
-          t.lockTime = now;
-          sfx.lock();
-          // Subtle amber-green shockwave on lock
+          t.locked = true; t.lockTime = now; sfx.lock();
           spawnShockwave(t.box.x, t.box.y, t.box.width, t.box.height, 'rgba(120,255,220,0.7)');
         }
-      } else if (t.score < 0.5){
-        t.lockCandidateAt = null; t.locked = false; t.lockTime = 0;
-      }
+      } else if (t.score < 0.5){ t.lockCandidateAt = null; t.locked = false; t.lockTime = 0; }
       if (t.alpha <= 0.01 && t.missed > 6) leaves++;
     }
     if (leaves > 0){
@@ -1543,28 +1448,46 @@
     }
   }
 
-  /* ---------- Object detection ---------- */
+  /* =========================================================
+     OBJECT DETECTION — ENHANCED PROCESSING
+     =========================================================
+     Changes:
+       - Uses objectThreshold (separate from face threshold)
+       - Filters by category allowlist if a group is selected
+       - Filters out placeholder "???" labels
+       - Minimum area filter
+       - Dwell requirement before showing
+       - IoU-based matching (more robust than center distance)
+       - Adds object log events
+     ========================================================= */
   function runObjectDetection(){
-    if (objectDetecting || !objectDetector) { detectionBusy = false; return; }
+    if (objectDetecting || !objectDetector) { objectDetectionBusy = false; return; }
     objectDetecting = true;
+    const t0 = performance.now();
     let result;
     try { result = objectDetector.detectForVideo(video, performance.now()); }
-    catch(e){ objectDetecting = false; detectionBusy = false; return; }
+    catch(e){ objectDetecting = false; objectDetectionBusy = false; return; }
     if (result && typeof result.then === 'function'){
       result.then(r=>{
+        lastObjectDetectMs = performance.now() - t0;
         processObjectDetections((r && r.detections) || []);
-        objectDetecting = false;
-        detectionBusy = false;
-      }).catch(()=>{ objectDetecting = false; detectionBusy = false; });
+        objectDetecting = false; objectDetectionBusy = false;
+      }).catch(()=>{ objectDetecting = false; objectDetectionBusy = false; });
     } else {
+      lastObjectDetectMs = performance.now() - t0;
       processObjectDetections((result && result.detections) || []);
-      objectDetecting = false;
-      detectionBusy = false;
+      objectDetecting = false; objectDetectionBusy = false;
     }
   }
 
   function processObjectDetections(detections){
+    const vw = video.videoWidth, vh = video.videoHeight;
+    const frameArea = vw * vh;
+    const allowlist = LABEL_GROUPS[objectFilterGroup] || null;
+    let enters = 0;
+
     for (const t of objectTracks) t.matched = false;
+
     for (const det of detections){
       const box = det.boundingBox;
       if (!box) continue;
@@ -1572,19 +1495,42 @@
       if (!cat) continue;
       const score = (typeof cat.score === 'number') ? cat.score : 0;
       const label = (cat.categoryName || 'object').toString();
+
+      /* Skip placeholder labels */
+      if (label === '???' || label === '') continue;
+
+      /* Score threshold — uses dedicated object threshold */
+      if (score < objectThreshold) continue;
+
+      /* Category allowlist */
+      if (allowlist && !allowlist.includes(label)) continue;
+
+      /* Minimum area filter — skip tiny noise boxes */
+      const areaRatio = (box.width * box.height) / frameArea;
+      if (areaRatio < OBJECT_MIN_AREA_RATIO) continue;
+
+      /* Find best matching existing track using IoU + center distance */
+      let best = null, bestScore = -1;
       const dcx = box.originX + box.width/2;
       const dcy = box.originY + box.height/2;
-      let best = null, bestDist = Infinity;
+
       for (const t of objectTracks){
         if (t.matched) continue;
         if (t.label !== label) continue;
+
+        /* IoU */
+        const iou = computeIoU(t.box, box);
+        /* Center distance normalized */
         const tcx = t.box.x + t.box.width/2;
         const tcy = t.box.y + t.box.height/2;
-        const dist = Math.hypot(dcx-tcx, dcy-tcy);
-        if (dist < bestDist){ bestDist = dist; best = t; }
+        const diag = Math.hypot(vw, vh);
+        const centerSim = 1 - Math.min(1, Math.hypot(dcx-tcx, dcy-tcy) / (diag * 0.15));
+
+        const combined = iou * 0.7 + centerSim * 0.3;
+        if (combined > bestScore){ bestScore = combined; best = t; }
       }
-      const limit = Math.max(box.width, box.height) * 1.1;
-      if (best && bestDist < limit){
+
+      if (best && bestScore > 0.15){
         best.matched = true; best.missed = 0;
         const k = 0.5;
         best.box.x += (box.originX - best.box.x)*k;
@@ -1597,10 +1543,33 @@
           id: nextObjectId++,
           label: label,
           box: { x:box.originX, y:box.originY, width:box.width, height:box.height },
-          score: score, alpha: 0, missed: 0, matched: true
+          score: score, alpha: 0, missed: 0, matched: true,
+          dwellCount: 1
         });
+        enters++;
+        /* Shockwave on new object */
+        const color = getCategoryColor(label);
+        spawnShockwave(box.originX, box.originY, box.width, box.height, color.replace('0.85','0.85'));
       }
     }
+
+    if (enters > 0){
+      const labels = [...new Set(objectTracks.filter(t=>t.matched).map(t=>t.label))].slice(0,3);
+      addEvent('OBJ ×' + enters + ' — ' + labels.join(', '), true);
+      sfx.object();
+    }
+  }
+
+  function computeIoU(a, b){
+    const x1 = Math.max(a.x, b.x);
+    const y1 = Math.max(a.y, b.y);
+    const x2 = Math.min(a.x + a.width, b.x + b.width);
+    const y2 = Math.min(a.y + a.height, b.y + b.height);
+    if (x2 <= x1 || y2 <= y1) return 0;
+    const inter = (x2 - x1) * (y2 - y1);
+    const areaA = a.width * a.height;
+    const areaB = b.width * b.height;
+    return inter / (areaA + areaB - inter);
   }
 
   function updateObjectTracks(){
@@ -1609,11 +1578,43 @@
         t.missed++;
         if (t.missed > 1) t.alpha = Math.max(0, t.alpha - 0.20);
       } else {
-        t.alpha = Math.min(1, t.alpha + 0.35);
+        t.dwellCount = (t.dwellCount || 0) + 1;
+        /* Only show after dwell requirement */
+        if (t.dwellCount >= OBJECT_DWELL_FRAMES || deepScanActive){
+          t.alpha = Math.min(1, t.alpha + 0.35);
+        }
       }
     }
-    objectTracks = objectTracks.filter(t => !(t.alpha <= 0.01 && t.missed > 4));
+    objectTracks = objectTracks.filter(t => !(t.alpha <= 0.01 && t.missed > OBJECT_MISS_TOLERANCE));
     objectsCount = objectTracks.filter(t => t.alpha > 0.5).length;
+  }
+
+  /* =========================================================
+     CATEGORY COLORS
+     ========================================================= */
+  function getCategoryColor(label){
+    if (CATEGORY_COLORS[label]) return CATEGORY_COLORS[label];
+    const groups = {
+      person: 'rgba(85,224,255,0.95)',
+      electronics: 'rgba(255,181,69,0.95)',
+      animals: 'rgba(150,255,180,0.95)',
+      food: 'rgba(255,220,100,0.95)',
+      vehicles: 'rgba(255,140,100,0.95)',
+      furniture: 'rgba(200,160,255,0.95)',
+    };
+    const groupMap = {
+      person: ['person'],
+      electronics: ['laptop','cell phone','tv','keyboard','mouse','remote','microwave','oven','toaster','refrigerator','clock'],
+      animals: ['bird','cat','dog','horse','sheep','cow','elephant','bear','zebra','giraffe'],
+      food: ['bottle','wine glass','cup','fork','knife','spoon','bowl','banana','apple','sandwich','orange','broccoli','carrot','hot dog','pizza','donut','cake'],
+      vehicles: ['bicycle','car','motorcycle','airplane','bus','train','truck','boat'],
+      furniture: ['chair','couch','potted plant','bed','dining table','toilet'],
+    };
+    for (const [group, labels] of Object.entries(groupMap)){
+      if (labels.includes(label)){ CATEGORY_COLORS[label] = groups[group]; return groups[group]; }
+    }
+    CATEGORY_COLORS[label] = 'rgba(255,181,69,0.95)';
+    return CATEGORY_COLORS[label];
   }
 
   /* =========================================================
@@ -1622,54 +1623,33 @@
   function render(){
     if (!W || !H) return;
     if (!staticLayer || !sweepLayer) return;
-
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(staticLayer, 0, 0, W, H);
 
-    /* ---- Scan sweep — brighter when motion ---- */
     const sy = scanPos * H;
     const sweepAlpha = 0.85 + motionLevel * 0.5;
     ctx.globalAlpha = Math.min(1, sweepAlpha);
     ctx.drawImage(sweepLayer, 0, sy - 150, W, 153);
     ctx.globalAlpha = 1;
 
-    /* ---- Sweep echo trail (faint lines above main sweep) ---- */
-    ctx.fillStyle = 'rgba(120,235,255,0.16)';
-    ctx.fillRect(0, sy - 22, W, 1.5);
-    ctx.fillStyle = 'rgba(120,235,255,0.08)';
-    ctx.fillRect(0, sy - 44, W, 1);
-
-    /* ---- Main sweep line ---- */
-    ctx.fillStyle = 'rgba(190,240,255,0.28)';
-    ctx.fillRect(0, sy - 2, W, 5);
-    ctx.fillStyle = 'rgba(190,240,255,0.95)';
-    ctx.fillRect(0, sy, W, 1.6);
+    ctx.fillStyle = 'rgba(120,235,255,0.16)'; ctx.fillRect(0, sy - 22, W, 1.5);
+    ctx.fillStyle = 'rgba(120,235,255,0.08)'; ctx.fillRect(0, sy - 44, W, 1);
+    ctx.fillStyle = 'rgba(190,240,255,0.28)'; ctx.fillRect(0, sy - 2, W, 5);
+    ctx.fillStyle = 'rgba(190,240,255,0.95)'; ctx.fillRect(0, sy, W, 1.6);
 
     drawCrosshair(W/2, H/2);
-
-    /* ---- Shockwaves (under boxes) ---- */
     drawShockwaves();
 
-    /* ---- Object boxes ---- */
     if (objectsOn && video.videoWidth > 0){
-      for (const t of objectTracks){
-        if (t.alpha <= 0.01) continue;
-        drawObjectBox(t);
-      }
+      for (const t of objectTracks){ if (t.alpha > 0.01) drawObjectBox(t); }
     }
-
-    /* ---- Face boxes (top layer) ---- */
     if (boxesOn && video.videoWidth > 0){
-      for (const t of tracks){
-        if (t.alpha <= 0.01) continue;
-        drawFaceBox(t);
-      }
+      for (const t of tracks){ if (t.alpha > 0.01) drawFaceBox(t); }
     }
   }
 
   function drawCrosshair(cx, cy){
     const pulse = LOW_POWER ? 0.6 : (0.5 + 0.5 * Math.sin(performance.now()/420));
-
     ctx.save();
     ctx.strokeStyle = 'rgba(85,224,255,' + (0.35 + pulse*0.35) + ')';
     ctx.lineWidth = 1;
@@ -1679,60 +1659,39 @@
     ctx.moveTo(cx, cy - 22);  ctx.lineTo(cx, cy - 8);
     ctx.moveTo(cx, cy + 8);   ctx.lineTo(cx, cy + 22);
     ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(cx, cy, 16 + pulse*2, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(85,224,255,' + (0.15 + pulse*0.15) + ')';
-    ctx.stroke();
-
+    ctx.beginPath(); ctx.arc(cx, cy, 16 + pulse*2, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(85,224,255,' + (0.15 + pulse*0.15) + ')'; ctx.stroke();
     ctx.fillStyle = 'rgba(150,240,255,' + (0.5 + pulse*0.4) + ')';
-    ctx.beginPath();
-    ctx.arc(cx, cy, 1.5, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, 1.5, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
-  /* ---------- Face box — with velocity prediction + lock snap ---------- */
   function drawFaceBox(t){
     const now = performance.now();
-
-    /* ---- Velocity prediction ---- */
     const elapsed = Math.min(150, now - (t.lastDetectTime || now));
     const maxDrift = Math.max(t.box.width, t.box.height) * 0.4;
     const dx = clamp((t.velX || 0) * elapsed, -maxDrift, maxDrift);
     const dy = clamp((t.velY || 0) * elapsed, -maxDrift, maxDrift);
-    const bx = t.box.x + dx;
-    const by = t.box.y + dy;
-    const bw = t.box.width;
-    const bh = t.box.height;
+    const bx = t.box.x + dx, by = t.box.y + dy, bw = t.box.width, bh = t.box.height;
 
-    const p1 = videoToCanvas(bx, by);
-    const p2 = videoToCanvas(bx + bw, by);
-    const p3 = videoToCanvas(bx + bw, by + bh);
-    const p4 = videoToCanvas(bx, by + bh);
+    const p1 = videoToCanvas(bx, by), p2 = videoToCanvas(bx + bw, by);
+    const p3 = videoToCanvas(bx + bw, by + bh), p4 = videoToCanvas(bx, by + bh);
     const minX = Math.min(p1.x,p2.x,p3.x,p4.x), maxX = Math.max(p1.x,p2.x,p3.x,p4.x);
     const minY = Math.min(p1.y,p2.y,p3.y,p4.y), maxY = Math.max(p1.y,p2.y,p3.y,p4.y);
     const rbx = minX, rby = minY, rbw = maxX-minX, rbh = maxY-minY;
 
-    /* ---- Lock snap animation ---- */
     let lockSnapPad = 0;
     if (t.locked && t.lockTime){
       const snapElapsed = now - t.lockTime;
-      if (snapElapsed < 250){
-        const snap = 1 - snapElapsed / 250;
-        lockSnapPad = snap * 6;   // starts 6px out, snaps to 0
-      }
+      if (snapElapsed < 250) lockSnapPad = (1 - snapElapsed/250) * 6;
     }
-
     const pad = 8 + lockSnapPad;
-    const px = rbx - pad, py = rby - pad;
-    const pw = rbw + pad*2, ph = rbh + pad*2;
+    const px = rbx - pad, py = rby - pad, pw = rbw + pad*2, ph = rbh + pad*2;
 
     ctx.save();
     ctx.globalAlpha = t.alpha;
     ctx.fillStyle = 'rgba(85,224,255,0.06)';
     ctx.fillRect(px, py, pw, ph);
-
     const arm = Math.min(20, Math.max(8, Math.min(pw, ph)*0.32));
     drawBrackets(ctx, px, py, pw, ph, arm, 'rgba(85,224,255,0.95)', 2, 'rgba(85,224,255,0.2)');
 
@@ -1752,43 +1711,40 @@
     ctx.globalAlpha = t.alpha;
     ctx.fillStyle = 'rgba(4,18,26,0.86)';
     ctx.fillRect(lx, ly, lw, lh);
-    ctx.strokeStyle = 'rgba(85,224,255,0.85)';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(85,224,255,0.85)'; ctx.lineWidth = 1;
     ctx.strokeRect(lx+0.5, ly+0.5, lw-1, lh-1);
     ctx.fillStyle = 'rgba(85,224,255,0.9)';
     ctx.fillRect(lx, ly, 2.5, lh);
-    ctx.fillStyle = '#c9f2ff';
-    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#c9f2ff'; ctx.textBaseline = 'middle';
     ctx.fillText(label, lx+8, ly+lh/2+0.5);
 
     const barY = py + ph + 4;
     ctx.globalAlpha = t.alpha * 0.9;
-    ctx.fillStyle = 'rgba(255,255,255,0.12)';
-    ctx.fillRect(px, barY, pw, 2.5);
-    ctx.fillStyle = 'rgba(85,224,255,0.95)';
-    ctx.fillRect(px, barY, pw * clamp(t.score,0,1), 2.5);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(px, barY, pw, 2.5);
+    ctx.fillStyle = 'rgba(85,224,255,0.95)'; ctx.fillRect(px, barY, pw * clamp(t.score,0,1), 2.5);
     ctx.restore();
   }
 
   function drawObjectBox(t){
-    const p1 = videoToCanvas(t.box.x, t.box.y);
-    const p2 = videoToCanvas(t.box.x + t.box.width, t.box.y);
-    const p3 = videoToCanvas(t.box.x + t.box.width, t.box.y + t.box.height);
-    const p4 = videoToCanvas(t.box.x, t.box.y + t.box.height);
+    const p1 = videoToCanvas(t.box.x, t.box.y), p2 = videoToCanvas(t.box.x + t.box.width, t.box.y);
+    const p3 = videoToCanvas(t.box.x + t.box.width, t.box.y + t.box.height), p4 = videoToCanvas(t.box.x, t.box.y + t.box.height);
     const minX = Math.min(p1.x,p2.x,p3.x,p4.x), maxX = Math.max(p1.x,p2.x,p3.x,p4.x);
     const minY = Math.min(p1.y,p2.y,p3.y,p4.y), maxY = Math.max(p1.y,p2.y,p3.y,p4.y);
     const bx = minX, by = minY, bw = maxX-minX, bh = maxY-minY;
     const pad = 6, px = bx-pad, py = by-pad, pw = bw+pad*2, ph = bh+pad*2;
 
+    const baseColor = getCategoryColor(t.label);
+    const glowColor = baseColor.replace('0.95','0.2');
+
     ctx.save();
     ctx.globalAlpha = t.alpha;
-    ctx.fillStyle = 'rgba(255,181,69,0.07)';
+    ctx.fillStyle = glowColor.replace('0.2','0.07');
     ctx.fillRect(px, py, pw, ph);
     const arm = Math.min(18, Math.max(7, Math.min(pw, ph)*0.30));
-    drawBrackets(ctx, px, py, pw, ph, arm, 'rgba(255,181,69,0.95)', 1.8, 'rgba(255,181,69,0.2)');
+    drawBrackets(ctx, px, py, pw, ph, arm, baseColor, 1.8, glowColor);
 
     const sweepPos = ((performance.now()/1600) % 1);
-    ctx.fillStyle = 'rgba(255,181,69,0.35)';
+    ctx.fillStyle = baseColor.replace('0.95','0.35');
     ctx.fillRect(px, py + ph*sweepPos, pw, 1);
 
     const conf = Math.round(t.score*100);
@@ -1803,47 +1759,37 @@
     ctx.globalAlpha = t.alpha;
     ctx.fillStyle = 'rgba(26,14,4,0.86)';
     ctx.fillRect(lx, ly, lw, lh);
-    ctx.strokeStyle = 'rgba(255,181,69,0.85)';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = baseColor; ctx.lineWidth = 1;
     ctx.strokeRect(lx+0.5, ly+0.5, lw-1, lh-1);
-    ctx.fillStyle = 'rgba(255,181,69,0.95)';
+    ctx.fillStyle = baseColor;
     ctx.fillRect(lx, ly, 2.5, lh);
-    ctx.fillStyle = '#ffd9a1';
-    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffe8c8'; ctx.textBaseline = 'middle';
     ctx.fillText(label, lx+8, ly+lh/2+0.5);
 
     const barY = py + ph + 3;
     ctx.globalAlpha = t.alpha * 0.9;
-    ctx.fillStyle = 'rgba(255,255,255,0.10)';
-    ctx.fillRect(px, barY, pw, 2);
-    ctx.fillStyle = 'rgba(255,181,69,0.95)';
-    ctx.fillRect(px, barY, pw * clamp(t.score,0,1), 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(px, barY, pw, 2);
+    ctx.fillStyle = baseColor; ctx.fillRect(px, barY, pw * clamp(t.score,0,1), 2);
     ctx.restore();
   }
 
   function drawBrackets(c, x, y, w, h, len, color, lw, glowColor){
     if (glowColor){
-      c.save();
-      c.strokeStyle = glowColor;
-      c.lineWidth = lw * 3.5;
-      c.lineCap = 'square';
+      c.save(); c.strokeStyle = glowColor; c.lineWidth = lw * 3.5; c.lineCap = 'square';
       c.beginPath();
       c.moveTo(x, y+len); c.lineTo(x,y); c.lineTo(x+len, y);
       c.moveTo(x+w-len, y); c.lineTo(x+w, y); c.lineTo(x+w, y+len);
       c.moveTo(x+w, y+h-len); c.lineTo(x+w, y+h); c.lineTo(x+w-len, y+h);
       c.moveTo(x+len, y+h); c.lineTo(x, y+h); c.lineTo(x, y+h-len);
-      c.stroke();
-      c.restore();
+      c.stroke(); c.restore();
     }
-    c.save();
-    c.strokeStyle = color; c.lineWidth = lw; c.lineCap = 'square';
+    c.save(); c.strokeStyle = color; c.lineWidth = lw; c.lineCap = 'square';
     c.beginPath();
     c.moveTo(x, y+len); c.lineTo(x,y); c.lineTo(x+len, y);
     c.moveTo(x+w-len, y); c.lineTo(x+w, y); c.lineTo(x+w, y+len);
     c.moveTo(x+w, y+h-len); c.lineTo(x+w, y+h); c.lineTo(x+w-len, y+h);
     c.moveTo(x+len, y+h); c.lineTo(x, y+h); c.lineTo(x, y+h-len);
-    c.stroke();
-    c.restore();
+    c.stroke(); c.restore();
   }
 
   /* =========================================================
@@ -1851,59 +1797,35 @@
      ========================================================= */
   function capturePhoto() {
     if (photoBusy) return;
-    const vw = video.videoWidth;
-    const vh = video.videoHeight;
-    if (!vw || !vh || video.readyState < 2) {
-      toast('NO FRAME AVAILABLE', 1500);
-      return;
-    }
-    photoBusy = true;
-    sfx.shutter();
-    triggerFlash();
-
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh || video.readyState < 2) { toast('NO FRAME AVAILABLE', 1500); return; }
+    photoBusy = true; sfx.shutter(); triggerFlash();
     try {
       const canvas = document.createElement('canvas');
-      canvas.width = vw;
-      canvas.height = vh;
+      canvas.width = vw; canvas.height = vh;
       const c = canvas.getContext('2d', { alpha: false });
       if (!c) throw new Error('Canvas unavailable');
-
       const zoom = Math.max(1, getDigitalZoom());
-      const cropW = vw / zoom;
-      const cropH = vh / zoom;
-      const sx = (vw - cropW) / 2;
-      const sy = (vh - cropH) / 2;
-
-      c.save();
-      c.translate(vw / 2, vh / 2);
+      const cropW = vw / zoom, cropH = vh / zoom;
+      const sx = (vw - cropW) / 2, sy = (vh - cropH) / 2;
+      c.save(); c.translate(vw / 2, vh / 2);
       if (mirrorOn) c.scale(-1, 1);
       c.drawImage(video, sx, sy, cropW, cropH, -vw / 2, -vh / 2, vw, vh);
       c.restore();
-
       const filename = 'spectre_' + Date.now() + '.jpg';
-
       canvas.toBlob(blob => {
-        if (!blob) {
-          photoBusy = false;
-          toast('PHOTO ENCODING FAILED', 1800);
-          return;
-        }
+        if (!blob) { photoBusy = false; toast('PHOTO ENCODING FAILED', 1800); return; }
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 5000);
         photoBusy = false;
         toast('SAVED ' + vw + '×' + vh, 2200);
         addEvent('PHOTO ' + vw + '×' + vh);
       }, 'image/jpeg', 0.98);
-
     } catch (err) {
-      photoBusy = false;
-      toast('CAPTURE FAILED', 1800);
+      photoBusy = false; toast('CAPTURE FAILED', 1800);
       console.error('[SPECTRE] Photo capture:', err);
     }
   }
@@ -1920,16 +1842,17 @@
      ========================================================= */
   function updateHUD(){
     const visible = tracks.filter(t=>t.alpha > 0.5);
-    const n = visible.length;
     $('vFps').textContent = fps;
     if ($('vRes').textContent === '—' && video.videoWidth) {
       $('vRes').textContent = video.videoWidth + '×' + video.videoHeight;
     }
-    $('vFaces').textContent = n;
+    $('vFaces').textContent = visible.length;
     $('vObjects').textContent = objectsCount;
     $('vDetect').textContent = lastDetectMs ? lastDetectMs.toFixed(1)+'ms' : '0ms';
+    $('vObjDetect').textContent = lastObjectDetectMs ? lastObjectDetectMs.toFixed(1)+'ms' : '0ms';
     $('vModel').textContent = modelError ? 'ERROR' : (modelLoaded ? 'READY' : 'LOADING');
     $('vThresh').textContent = currentThreshold.toFixed(2);
+    $('vObjThresh').textContent = objectThreshold.toFixed(2);
   }
 
   /* =========================================================
@@ -1968,10 +1891,32 @@
       }
       objectsOn = !objectsOn;
       btn.classList.toggle('active', objectsOn);
-      if (!objectsOn) objectTracks = [];
-      if (objectsOn) sfx.toggleOn(); else sfx.toggleOff();
+      if (!objectsOn){ objectTracks = []; deepScanActive = false; if (btnDeepScan) btnDeepScan.classList.remove('active'); }
+      if (objectsOn){ sfx.toggleOn(); toast('OBJECT SCANNER ON', 1500, 'obj'); }
+      else { sfx.toggleOff(); toast('OBJECT SCANNER OFF', 1200); }
     } finally { objectBusy = false; }
   }
+
+  async function triggerDeepScan(){
+    if (objectBusy) return;
+    if (!objectModelLoaded){
+      toast('LOADING OBJECT SCANNER…', 2500, 'obj');
+      try { await loadObjectModel(); } catch(e){ return; }
+    }
+    if (!objectsOn){
+      objectsOn = true;
+      if (btnObjects) btnObjects.classList.add('active');
+    }
+    deepScanActive = true;
+    deepScanEnd = performance.now() + 5000;
+    deepScanSavedThreshold = objectThreshold;
+    objectThreshold = 0.22;           // much lower for deep scan
+    if (btnDeepScan) btnDeepScan.classList.add('active');
+    sfx.deepScan();
+    toast('◎ DEEP SCAN — 5s HIGH-ACCURACY BURST', 2500, 'obj');
+    addEvent('DEEP SCAN START', true);
+  }
+
   function toggleSound(btn){
     soundOn = !soundOn;
     scannerSoundEnabled = soundOn;
@@ -1981,17 +1926,13 @@
   }
   function toggleFullscreen(){
     const el = document.documentElement;
-    if (!document.fullscreenElement){
-      (el.requestFullscreen || el.webkitRequestFullscreen || function(){}).call(el);
-    } else {
-      (document.exitFullscreen || document.webkitExitFullscreen || function(){}).call(document);
-    }
+    if (!document.fullscreenElement) (el.requestFullscreen || el.webkitRequestFullscreen || function(){}).call(el);
+    else (document.exitFullscreen || document.webkitExitFullscreen || function(){}).call(document);
     sfx.click();
   }
   function resetStats(){
     fps=0; frameCount=0; fpsTimer=performance.now(); lastDetectMs=0;
-    events=[]; renderEvents();
-    shockwaves = [];
+    events=[]; renderEvents(); shockwaves = [];
     sfx.reset(); toast('STATS RESET', 1400);
   }
 
@@ -2010,6 +1951,7 @@
       case 'photo': capturePhoto(); break;
       case 'boxes': toggleBoxes(btn); break;
       case 'objects': toggleObjects(btn); break;
+      case 'deep-scan': triggerDeepScan(); break;
       case 'mirror': toggleMirror(); break;
       case 'switch': switchCamera(); break;
       case 'sound': toggleSound(btn); break;
@@ -2017,21 +1959,29 @@
       case 'reset': resetStats(); break;
     }
   });
+
   document.querySelector('.zoom-row').addEventListener('click', function(e){
     const btn = e.target.closest('button[data-act]');
     if (!btn) return;
     if (btn.dataset.act === 'zoom-in') zoomIn();
     if (btn.dataset.act === 'zoom-out') zoomOut();
   });
+
   threshSlider.addEventListener('input', e=>{
     currentThreshold = parseFloat(e.target.value);
     $('vThresh').textContent = currentThreshold.toFixed(2);
+    sfx.click();
+  });
+  objThreshSlider.addEventListener('input', e=>{
+    objectThreshold = parseFloat(e.target.value);
+    $('vObjThresh').textContent = objectThreshold.toFixed(2);
     sfx.click();
   });
   zoomSlider.addEventListener('input', e=>{
     const val = parseFloat(e.target.value);
     if (Math.abs(val - zoomLevel) > 0.01) setZoom(val);
   });
+
   startBtn.addEventListener('click', ()=>startFlow(true));
 
   /* ---- PINCH TO ZOOM ---- */
@@ -2041,8 +1991,7 @@
       e.preventDefault();
       const dx = e.touches[0].clientX - e.touches[1].clientX;
       const dy = e.touches[0].clientY - e.touches[1].clientY;
-      pinchStartDist = Math.hypot(dx,dy);
-      pinchStartZoom = zoomLevel;
+      pinchStartDist = Math.hypot(dx,dy); pinchStartZoom = zoomLevel;
     }
   }, { passive:false });
   stage.addEventListener('touchmove', e=>{
@@ -2050,13 +1999,10 @@
       e.preventDefault();
       const dx = e.touches[0].clientX - e.touches[1].clientX;
       const dy = e.touches[0].clientY - e.touches[1].clientY;
-      const dist = Math.hypot(dx,dy);
-      setZoom(pinchStartZoom * (dist/pinchStartDist));
+      setZoom(pinchStartZoom * (Math.hypot(dx,dy)/pinchStartDist));
     }
   }, { passive:false });
-  stage.addEventListener('touchend', e=>{
-    if (e.touches.length < 2) pinchStartDist = 0;
-  });
+  stage.addEventListener('touchend', e=>{ if (e.touches.length < 2) pinchStartDist = 0; });
 
   /* ---- KEYBOARD ---- */
   window.addEventListener('keydown', e=>{
@@ -2066,6 +2012,7 @@
       case 'm': toggleMirror(); break;
       case 'b': document.querySelector('[data-act="boxes"]').click(); break;
       case 'o': if (btnObjects) btnObjects.click(); break;
+      case 'd': triggerDeepScan(); break;
       case 'c': switchCamera(); break;
       case 's': document.querySelector('[data-act="sound"]').click(); break;
       case 'f': toggleFullscreen(); break;
@@ -2076,24 +2023,18 @@
 
   /* ---- VISIBILITY ---- */
   document.addEventListener('visibilitychange', ()=>{
-    if (document.hidden){
-      if (rafId){ cancelAnimationFrame(rafId); rafId = null; }
-    } else if (running){
-      fpsTimer = performance.now(); frameCount = 0;
-      lastScanTime = performance.now();
+    if (document.hidden){ if (rafId){ cancelAnimationFrame(rafId); rafId = null; } }
+    else if (running){
+      fpsTimer = performance.now(); frameCount = 0; lastScanTime = performance.now();
       rafId = requestAnimationFrame(loop);
     }
   });
 
   /* ---- CLEANUP ---- */
-  window.addEventListener('beforeunload', ()=>{
-    if (stream) stream.getTracks().forEach(t=>t.stop());
-  });
+  window.addEventListener('beforeunload', ()=>{ if (stream) stream.getTracks().forEach(t=>t.stop()); });
 
   /* ---- INIT ---- */
-  resize();
-  applyVideoTransform();
-  updateSwitchButton();
+  resize(); applyVideoTransform(); updateSwitchButton();
 })();
 </script>
 </body>
